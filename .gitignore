@@ -1,0 +1,10 @@
+.lake/
+*.olean
+*.ilean
+*.trace
+*.log
+*.aux
+*.out
+scripts/bin/
+__pycache__/
+*.pyc

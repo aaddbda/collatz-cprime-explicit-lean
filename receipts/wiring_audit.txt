@@ -1,0 +1,9 @@
+ExplicitUniform imports ExplicitRigid: True
+ExplicitUniform refs explicit_uniform_rigid: 1
+ExplicitUniform refs uniformRigidConst: 3
+ExplicitNoRate imports ExplicitUniform: True
+ExplicitNoRate imports ExplicitRigid directly: False
+ExplicitNoRate refs explicit_uniform_noise: 2
+ExplicitNoRate refs uniformNoiseConst: 3
+ExplicitNoRate refs hnoise: 0
+ExplicitNoRate refs sInf: 1

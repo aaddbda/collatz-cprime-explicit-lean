@@ -1,0 +1,4 @@
+Workspace build: lake build -> Build completed successfully (8296 jobs). 0 errors, 0 warnings, 0 sorry.
+verify_route_b_axioms.lean: lake env lean verify_route_b_axioms.lean -> exit code 0.
+Lean toolchain: leanprover/lean4:v4.36.0
+TOTAL: modules=5 lines=6078 PARSED=343 NO_AXIOMS=3 TOTAL_THEOREMS=343 (bare=313, attr=30) NON_STANDARD=[]

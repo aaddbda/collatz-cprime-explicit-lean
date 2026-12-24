@@ -1,0 +1,21 @@
+{
+  "script": "scripts/route_b4_uniform_verify.cpp",
+  "threads": 16,
+  "total_samples": 100000000,
+  "elapsed_sec": 8.102,
+  "overflows": 0,
+  "suite1_samples": 40000000,
+  "suite1_width_checked": 126325,
+  "suite1_viol": 0,
+  "suite2_samples": 20000000,
+  "suite2_viol": 0,
+  "suite2_max_gibbs_err": 5.556536e-18,
+  "suite3_samples": 20000000,
+  "suite3_mix_viol": 0,
+  "suite3_cap_viol": 0,
+  "suite3_drop_viol": 0,
+  "suite3_max_drop_excess": 1.301043e-18,
+  "suite4_samples": 20000000,
+  "suite4_viol": 0,
+  "verified": true
+}

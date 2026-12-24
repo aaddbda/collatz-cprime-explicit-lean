@@ -1,0 +1,24 @@
+{
+  "experiment": "route_b3_norate_verify",
+  "threads": 24,
+  "total_samples": 100000000,
+  "struct_trials": 50000000,
+  "struct_violations": 0,
+  "prefix_checked": 5533309,
+  "packet_checked": 6250000,
+  "gtotal_checked": 6250000,
+  "barrier_trials": 50000000,
+  "barrier_triggered": 21085378,
+  "barrier_violations": 0,
+  "norate_ineq_violations": 0,
+  "barrier_endpoints_ok": true,
+  "overflow_count": 0,
+  "total_elapsed_s": 1.446594989,
+  "verified": true,
+  "sample_parameters": [
+    {"B": 2, "tau": 0.5, "delta": 0.5, "wRate": 10.55333224, "cRate": 601.6006795, "averageCap": 4897.232094, "bigJNat": 98889, "kappa": 1.580054404e-07, "alpha": 1.613211682e-11, "jIters": 30459745075},
+    {"B": 4, "tau": 0.25, "delta": 0.25, "wRate": 35.44074023, "cRate": 3194.760838, "averageCap": 25841.61262, "bigJNat": 1043521, "kappa": 7.486672525e-09, "alpha": 1.448569142e-13, "jIters": 3413811224524},
+    {"B": 8, "tau": 0.1, "delta": 0.1, "wRate": 160.2722293, "cRate": 25105.34891, "averageCap": 202124.9691, "bigJNat": 20404496, "kappa": 1.531525209e-10, "alpha": 3.788560156e-16, "jIters": 1311390697835654},
+    {"B": 16, "tau": 0.05, "delta": 0.05, "wRate": 607.2259738, "cRate": 175923.6804, "averageCap": 1412247.251, "bigJNat": 285130123, "kappa": 5.479954147e-12, "alpha": 1.940153943e-18, "jIters": 256825040067983521}
+  ]
+}

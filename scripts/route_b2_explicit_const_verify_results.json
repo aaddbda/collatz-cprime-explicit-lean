@@ -1,0 +1,23 @@
+{
+  "experiment": "route_b2_explicit_const_verify",
+  "threads": 24,
+  "total_samples": 100350764,
+  "info_trials": 50000000,
+  "pinsker_violations": 0,
+  "pinsker_max_ratio": 0.999993430089,
+  "fannes_violations": 0,
+  "fannes_max_ratio": 0.667600251159,
+  "atom_violations": 0,
+  "atom_max_ratio": 0.60881548928,
+  "rigid_trials": 50000000,
+  "rigid_triggered": 6204233,
+  "rigid_violations": 0,
+  "swap_checks": 20481,
+  "swap_violations": 0,
+  "phase_gap_evals": 330283,
+  "phase_gap_violations": 0,
+  "phase_gap_max_ratio": 0.999993891898,
+  "overflow_count": 0,
+  "total_elapsed_s": 10.330740348,
+  "verified": true
+}

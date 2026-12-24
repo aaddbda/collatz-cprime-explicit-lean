@@ -1,0 +1,645 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\emergencystretch=3em
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Ring}{\mathbb{Z}/3^{D}\mathbb{Z}}
+\newcommand{\code}[1]{\relax\ifmmode\text{\texttt{#1}}\else\begingroup\ttfamily\renewcommand{\_}{\textunderscore\penalty0\relax}#1\endgroup\fi}
+
+\title{Quantitative Constructivization of Pruned Inverse-Tree\\
+Collision Bounds and Barriers in Lean~4}
+
+\author{Wangchaohong Ke\\
+\small East China University of Science and Technology\\
+\small \texttt{kewangchaohong@gmail.com}}
+
+\date{December 24, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Let $T(x) = x/2$ ($x$ even) and $T(x) = (3x+1)/2$ ($x$ odd) denote the
+shortcut Collatz map on $\Z$, and let
+$N_k(a) = \#\{x \in \Z : T^k(x) = a,\ 3 \nmid x\}$ count pruned inverse-tree
+predecessors of $a \not\equiv 0 \pmod{3}$.
+The recent Lean~4 formalization \code{singletaps/collatz-inverse-tree-growth}
+(commit \code{abebb367}, December 2026) proves the Applegate--Lagarias
+conjecture $C'$ non-constructively: there exist $0 < c < C$ with
+$c(4/3)^k < N_k(a) < C(4/3)^k$ for all $k \ge 0$ and $3 \nmid a$.
+We present a modular, zero-\code{sorry}, zero-custom-axiom Lean~4.36.0
+constructivization (5 modules, 6,078 lines, 343 public theorems and lemmas)
+targeting the finite-group collision-bound core of that argument.
+Specifically, we:
+(i)~extract the two-segment collision factorization and explicit strict
+rate-drop lemma over $\Z/3^m\Z$ (\code{InverseTreeCollision.lean});
+(ii)~eliminate the compactness step \code{IsCompact.exists\_isMinOn} from
+entropic rigidity via elementary Pinsker, max-atom, and Fannes--Audenaert
+inequalities, yielding closed-form constants
+$\code{uniformRigidConst}(K,\alpha) = (4\cdot 3^K(3+K\log 3)^4/\alpha^2)^2$
+(\code{ExplicitRigid.lean});
+(iii)~eliminate \code{IsCompact.exists\_isMaxOn} from the character-sum phase
+gap via adjacent word swaps and bounded B\'ezout coefficients, proving
+$\code{letterModulus}(d,j,x) \le \exp(-1/(4\cdot 162^d))$ for all $0<j<d$ and
+$1/(2\cdot 3^d) \le |x| \le 1/2$ (\code{ExplicitPhaseGap.lean});
+(iv)~wire \code{ExplicitRigid} directly through an explicit Gibbs/projection
+layer (\code{ExplicitUniform.lean}) into a \code{Filter.atTop}-free
+quantitative \code{no\_rate} chain (\code{ExplicitNoRate.lean}), eliminating
+all external \code{NoiseRegime} assumptions and isolating the sole remaining
+non-constructive step in the collision theorem to a single \code{sInf}
+open-induction call (\code{collision\_bound\_via\_single\_sInf}); and
+(v)~prove a formal proof-mining negative control
+(\code{open\_induction\_rate\_barrier}) ruling out naive single-point
+iteration while carefully distinguishing full-modulus bar recursion and
+Tao-style finitary metastability.
+We accompany the formalization with five multi-threaded C++17 audits totaling
+approximately $6.88\times 10^8$ samples/classes/words (including exact
+$N_k(a)$ extrema for $k=0,\dots,17$, verifying
+$0.421875 \le N_k(a)/(4/3)^k \le 1.898438$, and a falsification experiment
+halting direct transfer to sparse low-ratio blocks $6/188, 6/156$).
+This work makes no claim of an unconditional forward Collatz density gain
+(both odd and full-$\N$ stopping-time increments are~$0$) and does not yet
+yield a fully explicit numerical pair $(c_0,C_0)$ for~$C'$.
+\end{abstract}
+
+\section{Introduction and Scope Boundaries}
+\label{sec:intro}
+
+The shortcut Collatz map $T : \Z \to \Z$ is defined by $T(x) = x/2$ for even
+$x$ and $T(x) = (3x+1)/2$ for odd $x$. For $k \ge 0$ and $a \in \Z$ with
+$3 \nmid a$, the pruned predecessor count
+\[
+  N_k(a) := \#\{x \in \Z : T^k(x) = a,\ 3 \nmid x\}
+\]
+is periodic in $a$ modulo $3^{k+1}$ and satisfies the exact mass identity
+$\sum_{0 \le a < 3^{k+1},\, 3 \nmid a} N_k(a) = 2 \cdot 4^k$.
+While forward stopping-time theorems (such as Terras~\cite{Terras1976},
+Krasikov--Lagarias~\cite{KrasikovLagarias2003}, and Tao~\cite{Tao2022})
+address the asymptotic behavior of positive orbits, the two-sided inverse-tree
+growth estimate $c(4/3)^k < N_k(a) < C(4/3)^k$ (Applegate--Lagarias
+conjecture $C'$) asks for uniform control of all unit residue classes modulo
+$3^{k+1}$ over $\Z$.
+
+In December 2026, the repository
+\code{singletaps/collatz-inverse-tree-growth}~\cite{Singletaps2026} (pinned
+commit \code{abebb367e66a9bc160b644778bf053689e194212}) released a complete
+Lean~4 proof of $C'$ (\code{conjecture\_C\_prime\_expanded}). That proof is
+remarkably clean structurally, but it is \emph{non-constructive} in several
+distinct locations:
+\begin{enumerate}\raggedright
+  \item Two topological compactness calls: \code{IsCompact.exists\_isMinOn}
+    in the entropic rigidity lemma (\code{CollisionRigid.lean},
+    \code{CollisionScore.lean}), and \code{IsCompact.exists\_isMaxOn} in the
+    character-sum phase gap (\code{RawPhaseGap.lean}).
+  \item Asymptotic filter and existential steps (\code{Filter.atTop},
+    \code{Eventually}, non-explicit \code{exists\_nat\_gt}) throughout
+    \code{CollisionUniform.lean}, \code{CollisionTruncated.lean},
+    \code{CollisionIncrement.lean}, and \code{CollisionNoRate.lean}.
+  \item One open-induction call using \code{sInf (Rates B $\tau$)} in
+    \code{CollisionTheorem.lean} (\code{pace\_inf}, \code{near\_inf},
+    \code{rates\_small}).
+  \item Downstream existential wrappers (\code{RawStrips.lean},
+    \code{GroupRecovery.lean}, \code{OneInput.lean}, \code{CPrime.lean}).
+\end{enumerate}
+
+This paper reports a systematic Lean~4.36.0 constructivization of layers~(1)
+and~(2), together with an exact isolation of layer~(3) and a formal
+proof-mining barrier showing why naive one-step iteration cannot collapse
+layer~(3) to a closed-form bound.
+
+\paragraph{Explicit scope boundaries.}
+We state four hard boundaries up front:
+\begin{enumerate}\raggedright
+  \item \textbf{Zero forward Collatz density claim.} All theorems concern
+    pruned inverse-tree counts on $\Z$, finite-group collision energies,
+    information-theoretic inequalities, and proof-mining barriers.
+    Unconditional odd and full-$\N$ stopping-time density increments for
+    $3x+1$ are~$0$.
+  \item \textbf{Not yet a complete explicit $(c_0,C_0)$ for $C'$.}
+    Our flagship theorem \code{collision\_bound\_via\_single\_sInf} removes
+    every compactness, \code{Filter.atTop}, and external \code{hnoise}
+    assumption, leaving exactly \emph{one} \code{sInf Rates} call inside the
+    collision-bound pipeline; downstream wiring through
+    \code{RawStrips} $\to$ \code{GroupRecovery} $\to$ \code{OneInput} $\to$
+    \code{CPrime} remains open future work.
+  \item \textbf{Computable vs.\ tight numerical bounds.}
+    Our closed-form constants \code{uniformRigidConst} and
+    \code{explicitPhaseGapConst} are primitive-recursively computable. At the
+    upstream parameters $d = 2^{60}, k = 48$ in \code{RawSettings.lean},
+    however, $1/(4\cdot 162^{2^{60}})$ is astronomically small---we make no
+    claim that our general bounds match the empirical ratios
+    $c_k \approx 0.481$, $C_k \approx 1.782$ observed at $k \le 17$.
+  \item \textbf{Standard axioms only.} All 343 public declarations across
+    5 modules depend exclusively on subsets of
+    \code{[propext, Classical.choice, Quot.sound]} (3 depend on no axioms),
+    with zero \code{sorry}, \code{admit}, \code{axiom},
+    \code{native\_decide}, \code{unsafe}, or \code{implemented\_by}.
+\end{enumerate}
+
+\section{Finite-Group Collision Blocks (\texttt{InverseTreeCollision.lean})}
+\label{sec:collision}
+
+For a finite abelian group $G$, a probability law $\mu : G \to \R$
+(\code{IsProbLaw}) has second moment
+$M_2(\mu) := \sum_{x \in G} \mu(x)^2$ (\code{moment2}) and convolution
+$(\mu * \nu)(x) := \sum_{y \in G} \mu(y)\nu(x-y)$. We prove the elementary
+contraction bounds \code{moment2\_convolve\_le} and
+\code{dot\_convolve\_le\_moment2}.
+
+A \code{CollisionBlock} $p$ specifies a binary duration $p.t \in \N$, a
+ternary length $p.r \in \N$, and a nonempty finite alphabet $p.\mathrm{alphabet}
+\subset \N$. Its law $\mu_p$ lives on $\Z/3^{p.r}\Z$ and its collision energy
+is
+\[
+  E(p) := p.r \log 3 + \log M_2(\mu_p) \ge 0.
+\]
+Two blocks $p,q$ compose via \code{joinBlock} with combined digit map
+$(a,b) \mapsto 2^{q.t} a + 3^{p.r} b$ on $\Z/3^{p.r+q.r}\Z$.
+
+\begin{theorem}[Two-segment inner-product factorization]
+\label{thm:join-ip}
+\raggedright
+(\code{moment2\_joinBlock\_eq\_inner\_product},
+\code{collisionEnergy\_drop2\_le}.)
+For any two collision blocks $p, q$, let $\nu_{p,q}$ be the shift-noise law on
+$\Z/3^{q.r}\Z$ induced by difference-quotient carries
+$2^{q.t}((a-b)/3^{p.r})$ of $p$. Then
+\[
+  M_2(\mathrm{joinBlock}(p,q))
+  = M_2(\mu_p) \sum_{x \in \Z/3^{q.r}\Z} \mu_q(x) (\mu_q * \nu_{p,q})(x),
+\]
+and the two-block energy drop satisfies
+$\code{drop2}(\mu_q, \nu_{p,q}) \le 2(E(p) + E(q) - E(\mathrm{joinBlock}(p,q)))$.
+\end{theorem}
+
+A block $p$ is $B$-admissible (\code{AdmissibleRow B p}) if $0 < p.t$,
+$p.r \le p.t$, and either $p$ is a small row ($p.t \le B$ and all letters
+$\le 2^{2B}$) or a long row ($p.t \le 8p.r$, $2p.r \le p.t$,
+$2^{p.t} \le 2^B |p.\mathrm{alphabet}|$, and all letters $\le 2^{p.t}$).
+For every $B$-admissible block, we prove
+$E(p) \le \code{blockCeiling}(B) := B\log 3 + (B+1)\log 2$.
+Given parameters $\tau, \delta \ge 0$, define the per-row target
+\[
+  \code{blockTarget}(\tau,\delta)(p)
+  := \max(p.r\log 3 - \log |p.\mathrm{alphabet}|, 0)
+   + \tau (1 + \log(1 + p.t)) + \delta.
+\]
+We write \code{ExplicitCollisionBound P $\tau$ $\delta$ $C$} for the purely
+constructive predicate $C \ge 0$ and
+$E(\mathrm{packBlocks}(s)) \le \sum_{p \in s} \code{blockTarget}(\tau,\delta)(p) + C$
+for all lists $s$ satisfying $P$.
+
+\begin{theorem}[Constructive strict rate drop]
+\label{thm:strict-rate}
+(\code{explicit\_strict\_rate}.)
+Suppose $M \ge 0$ bounds $E(p)$ on $P$, $n > 0$, $\tau,\delta,\alpha \ge 0$,
+and every length-$n$ list $s$ satisfying $P$ obeys
+$E(\mathrm{packBlocks}(s)) + \alpha \le \sum_{p \in s} \code{blockTarget}(\tau,\delta)(p)$.
+Then
+\[
+  \code{ExplicitCollisionBound}\ P\ \tau\ (\delta - \alpha/n)\ (M n + \alpha).
+\]
+\end{theorem}
+
+The module also formalizes the pruned inverse-tree count \code{prunedLeaves}
+and proves strict positivity (\code{prunedLeaves\_pos}), periodicity modulo
+$3^{k+1}$ (\code{prunedLeaves\_periodic}), and the exact unit-period sum
+$\sum_{a \in (\Z/3^{k+1}\Z)^\times} N_k(a) = 2 \cdot 4^k$
+(\code{prunedLeaves\_unit\_period\_sum}).
+
+\section{Explicit Quantitative Rigidity (\texttt{ExplicitRigid.lean})}
+\label{sec:rigid}
+
+In \code{singletaps}, the rigidity step relating near-zero mutual information
+of a coupling $J$ on $\Ring \times \Ring$ and its shear coupling to the
+Shannon entropy $H(\mu)$ of the left marginal relies on
+\code{IsCompact.exists\_isMinOn}. We replace it entirely by elementary,
+self-contained quantitative information theory:
+
+\begin{itemize}
+  \item \textbf{Gibbs and log-sum inequalities} (\code{klDiv\_nonneg},
+    \code{log\_sum\_ineq}).
+  \item \textbf{Pinsker's inequality}~\cite{Pinsker1964}
+    (\code{pinsker\_l1\_sq\_le\_two\_kl}):
+    $\|p - q\|_1^2 \le 2 D_{\mathrm{KL}}(p \Vert q)$ via derivative-based
+    binary Pinsker and log-sum grouping.
+  \item \textbf{Max-atom entropy bound} (\code{shannonEnt\_le\_of\_atom}):
+    $H(p) \le (3 + \log |\alpha|)\sqrt{1 - p(r)}$.
+  \item \textbf{Fannes--Audenaert continuity}~\cite{Audenaert2007}
+    (\code{shannonEnt\_sub\_le\_fannes}, \code{shannonEnt\_sub\_le\_sqrt\_tv}):
+    for $d = \|p - q\|_1/2$, $H(q) - H(p) \le d\log|\alpha| + 3\sqrt{d}$, proved
+    by convex decomposition with no derivatives.
+\end{itemize}
+
+\begin{theorem}[Explicit uniform entropic rigidity]
+\label{thm:rigid}
+(\code{explicit\_rigid}, \code{explicit\_uniform\_rigid}.)
+Define the closed-form constants
+\[
+\begin{aligned}
+  \code{rigidConst}(D,k,\alpha)
+  &:= \left(\frac{4\cdot 3^D (3 + D\log 3)^2 (3 + k\log 3)^2}{\alpha^2}\right)^{\!2},\\
+  \code{uniformRigidConst}(K,\alpha)
+  &:= \left(\frac{4\cdot 3^K (3 + K\log 3)^4}{\alpha^2}\right)^{\!2}.
+\end{aligned}
+\]
+For every $K \in \N$, $\alpha > 0$, $k \le D \le K$, and probability coupling
+$J$ on $\Ring \times \Ring$, if
+$H(\pi_k(\mathrm{rightMarg}(J))) \ge \alpha$ and
+$\code{uniformRigidConst}(K,\alpha)\bigl(I(J) + I(\mathrm{shear}(J))\bigr) \le 1$,
+then
+\[
+  H(\mathrm{leftMarg}(J)) \ge (D - k)\log 3 - 1.
+\]
+\end{theorem}
+
+The key observation avoiding an extra $3^{D-k}$ loss is fiber averaging: the
+almost-invariant shift $w \in \Ring$ has $3 \nmid w$ and orbit average over
+$L = 3^{D-k}$ steps, matching $L \cdot 3^k = 3^D$.
+
+\section{Explicit Exponential Phase Gap (\texttt{ExplicitPhaseGap.lean})}
+\label{sec:phasegap}
+
+For binary words $w \in \{0,1\}^*$, let \code{wordCode} match
+\code{RawInteger.lean}:
+$\code{wordCode}([]) = 0$, $\code{wordCode}(0w) = \code{wordCode}(w)$,
+$\code{wordCode}(1w) = 2^{|w|} + 3\,\code{wordCode}(w)$.
+For $0 < j < d$, let \code{fixedWords d j} denote length-$d$ binary words
+with exactly $j$ ones, and define the normalized character sum modulus
+\[
+  \code{letterModulus}(d,j,x)
+  := \frac{1}{|\code{fixedWords}(d,j)|}
+     \left|\sum_{w \in \code{fixedWords}(d,j)} e^{2\pi i x\,\code{wordCode}(w)}\right|.
+\]
+In \code{singletaps}'s \code{RawPhaseGap.lean}, a uniform bound strictly below
+$1$ on $1/(2\cdot 3^d) \le |x| \le 1/2$ is obtained via
+\code{IsCompact.exists\_isMaxOn}.
+
+We replace compactness with an explicit swap-and-B\'ezout argument:
+\begin{enumerate}\raggedright
+  \item \textbf{Adjacent swap identity} (\code{wordCode\_swap}):
+    $\code{wordCode}(u\,10\,v) - \code{wordCode}(u\,01\,v) = 2^{|v|} 3^{\mathrm{ones}(u)}$.
+  \item \textbf{Concrete witness pairs} (\code{exists\_swap\_pow2},
+    \code{exists\_swap\_pow3}): for all $0 < j < d$, there exist pairs in
+    \code{fixedWords d j} with code differences exactly $2^{j-1}$ and $3^{j-1}$.
+  \item \textbf{Bounded B\'ezout identity} (\code{bezout\_pow2\_pow3\_bounded}):
+    for every $m \ge 0$, there exist $s, t \in \Z$ with
+    $s\cdot 2^m + t\cdot 3^m = 1$, $|s| \le 3^m$, and $|t| \le 2^m$.
+  \item \textbf{Pair cancellation} (\code{norm\_phaseWave\_add\_le},
+    \code{letterModulus\_le\_sub\_of\_pair}): for $|x(a-b) - u| \le 1/2$,
+    $|e^{2\pi i x a} + e^{2\pi i x b}| \le 2 - 4(x(a-b)-u)^2$.
+\end{enumerate}
+
+\begin{theorem}[Explicit exponential phase gap]
+\label{thm:phase-gap}
+(\code{explicit\_phase\_gap}.)
+For all $0 < j < d$ and all $x \in \R$ satisfying
+$1/(2\cdot 3^d) \le |x| \le 1/2$,
+\[
+  \code{letterModulus}(d,j,x)
+  \le \exp\!\left(-\frac{1}{4\cdot 162^d}\right).
+\]
+\end{theorem}
+
+The denominator $4\cdot 162^d = 4\cdot 81^d \cdot 2^d$ arises directly from
+$(|s|+|t|) \le 3^d$ yielding $\max(|e_2|,|e_3|) \ge 1/(2\cdot 9^d)$, squared
+to $1/(4\cdot 81^d)$, and divided by $|\code{fixedWords}(d,j)| \le 2^d$.
+
+\section{End-to-End Wiring and Quantitative \texttt{no\_rate}}
+\label{sec:wiring}
+
+Two modules complete the strictly acyclic linear dependency chain
+\[
+  \code{InverseTreeCollision}
+  \longrightarrow \code{ExplicitRigid}
+  \longrightarrow \code{ExplicitUniform}
+  \longrightarrow \code{ExplicitNoRate}
+\]
+(alongside the standalone module \code{ExplicitPhaseGap}).
+
+\paragraph{Explicit uniform noise regime (\texttt{ExplicitUniform.lean}).}
+This 2,164-line module (166 public theorems and lemmas) formalizes the
+$q=2$ Gibbs inequality, score decomposition, conditioning, sliding window
+averaging, and block projection bridge corresponding to
+\code{CollisionUniform.lean}. It calls
+\code{ExplicitRigid.explicit\_uniform\_rigid} directly via
+\code{rigidProp\_of\_explicit\_uniform\_rigid} to construct closed-form
+functions \code{longWindowLen}, \code{widthCutoff}, \code{uniformWindowLen},
+\code{uniformWidthK}, and \code{uniformNoiseConst}$(B,\delta,K_{\mathrm{mod}},m,\alpha)$.
+
+\begin{theorem}[Explicit uniform noise regime]
+\label{thm:uniform-noise}
+(\code{explicit\_uniform\_noise}.)
+For any $B \in \N$, $\tau \ge 0$, $\delta > 0$, $m \in \N$, $\alpha > 0$, and
+any covering modulus $K_{\mathrm{mod}} : \R \to \R$ satisfying
+\[\forall \eta > 0,\ \code{Covers}\ B\ (\code{blockTarget}\ \tau\ \delta)\ \eta\ (K_{\mathrm{mod}}(\eta)),\],
+the closed-form coefficient
+$D = \code{uniformNoiseConst}(B,\delta,K_{\mathrm{mod}},m,\alpha)$ is strictly
+positive and satisfies \code{NoiseRegime} with parameters $(B, m, \code{blockTarget}(\tau,\delta), \alpha, D)$,
+with zero compactness and zero \code{exists\_nat\_gt}.
+\end{theorem}
+
+\paragraph{Quantitative \texttt{no\_rate} chain (\texttt{ExplicitNoRate.lean}).}
+{\raggedright
+Using \code{ceilPos}$(x) := \lceil \max(x,0) \rceil + 1$, every threshold
+from \code{CollisionPackets} through \code{CollisionNoRate}---namely
+\code{truncR}, \code{truncThreshold}, \code{bigJNat}, \code{stepThreshold},
+\code{jIters}, \code{noRateState}, and \code{noRateThreshold}---is defined by
+an explicit closed-form expression with zero \code{Filter.atTop} or
+\code{Eventually}. Wiring Theorem~\ref{thm:uniform-noise} directly into the
+rate-drop theorem removes every external \code{hnoise} hypothesis:\par}
+
+\begin{theorem}[Rate drop from \code{Pace} modulus alone]
+\label{thm:rate-drop}
+\raggedright
+(\code{explicit\_rate\_drop\_from\_pace}.)
+Given $B \in \N$, $\tau > 0$, $\delta > 0$, and a nonnegative covering modulus
+$K_{\mathrm{mod}}$ for \code{blockTarget}$(\tau,\delta)$, let
+\[\quad N := \code{noRateThreshold}(B,\tau,\delta,K_{\mathrm{mod}},\code{uniformNoiseConst}(B,\delta,K_{\mathrm{mod}}))\].
+Then
+\[
+  \code{ExplicitCollisionBound}\ (\code{AdmissibleRow}\ B)\ \tau\ (\delta - 1/N)\
+  (\code{blockCeiling}(B)\cdot N + 1).
+\]
+\end{theorem}
+
+\begin{corollary}[Single-\code{sInf} isolation]
+\label{cor:single-sinf}
+\raggedright
+(\code{collision\_bound\_via\_single\_sInf}.)
+For every $B \in \N$ and $\varepsilon > 0$, there exists $C \ge 0$ such that
+$\code{ExplicitCollisionBound}\ (\code{AdmissibleRow}\ B)\ (\varepsilon/2)\ (\varepsilon/2)\ C$.
+The entire pipeline from finite-group laws through rigidity and quantitative
+\code{no\_rate} uses zero compactness, zero \code{Filter.atTop}, zero
+external \code{hnoise} assumptions, and exactly one \code{sInf Rates} call.
+\end{corollary}
+
+A machine-checked wiring audit verifies: \code{ExplicitNoRate} imports
+\code{ExplicitUniform} (not \code{ExplicitRigid} directly), contains $0$
+references to \code{hnoise}, and contains exactly $1$ reference to \code{sInf}.
+
+\section{A Proof-Mining Barrier Against Naive Iteration}
+\label{sec:barrier}
+
+Because Theorem~\ref{thm:rate-drop} is fully constructive, it is tempting to
+try eliminating the final \code{sInf Rates} call by starting at
+$\delta = \code{blockCeiling}(B)$ and iterating one-step drops directly.
+We formalize a clean negative control showing why elementary single-point
+iteration fails.
+
+\begin{theorem}[Single-point iteration barrier]
+\label{thm:barrier}
+(\code{open\_induction\_rate\_barrier}.)
+Define $f : \R \to \R \cup \{+\infty\}$ (\code{barrierF}) by
+$f(\delta) = +\infty$ for $\delta \le 1/2$ and $f(\delta) = 2/(\delta - 1/2)$
+for $\delta > 1/2$. Then $f$ is antitone with $f(1) = 4$ and $f(0) = +\infty$,
+and for every function $\Phi : \R \to \R$ satisfying
+$\Phi(C) \le 1/(C+2)$ for all $C \ge 0$, every $\delta \in \R$ and $C \ge 0$
+satisfy
+\[
+  f(\delta + \Phi(C)) \le C \implies f(\delta) \le 2C + 1.
+\]
+\end{theorem}
+
+\begin{remark}[Exact scope of the barrier]
+Theorem~\ref{thm:barrier} rules out extracting a closed-form constant
+$C(B,\varepsilon)$ via \emph{naive single-point one-step iteration} from
+$\delta = 1$ (e.g., treating Theorem~\ref{thm:rate-drop} as if its modulus
+$K_{\mathrm{mod}}$ were a constant). It does \emph{not} satisfy the stronger
+\emph{full-modulus rule} actually invoked in
+Corollary~\ref{cor:single-sinf},
+\[
+  \forall \eta > 0,\ f(\delta + \eta) \le K_{\mathrm{mod}}(\eta)
+  \implies f(\delta - 1/N(K_{\mathrm{mod}})) \le M(K_{\mathrm{mod}}),
+\]
+because at $\delta = 1/2$ taking $K_{\mathrm{mod}}(\eta) = 2/\eta$ makes the
+antecedent true and contradicts $f(1/2) = +\infty$. In the sense of proof
+mining~\cite{Kohlenbach2008}, extracting an explicit witness from the
+full-modulus \code{sInf} open induction requires higher-order bar recursion or
+Tao-style finitary metastability (or a $K_{\mathrm{mod}}$-independent uniform
+rate drop).
+\end{remark}
+
+\section{Numerical Verification and Low-Ratio Stop-Loss}
+\label{sec:numerics}
+
+Five multi-threaded C++17 harnesses (128-bit integer guards, 0 overflows,
+0 violations) totaling approximately $6.88 \times 10^8$ samples, unit classes,
+or words were run alongside the Lean~4 development (Table~\ref{tab:suites}).
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Summary of Route~B C++17 numerical verification suites
+(all \texttt{verified = true}, $0$ overflows, $0$ violations).}
+\label{tab:suites}
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Suite & Scale & Time (s) & Key verified metrics \\
+\midrule
+\code{route\_b\_cprime\_exact} & $3.87\times 10^8$ unit cls & 0.354 &
+  $k{=}0..17$; $k{=}10$ anchor exact; $\min c_k{=}0.421875$ \\
+\code{route\_b\_collision\_probe} & $10^8$ odd + exact DP & 18.457 &
+  DP to $(188,6)$ ($5.66\times 10^{10}$ words); err $\le 2.61\times 10^{-12}$ \\
+\code{route\_b2\_explicit\_const} & $1.00\times 10^8$ samples & 10.331 &
+  Pinsker/Fannes/atom/rigid/gap/swap viol $= 0$ \\
+\code{route\_b3\_norate\_verify} & $1.00\times 10^8$ samples & 1.447 &
+  $5\times 10^7$ row lists + $5\times 10^7$ barrier trials, viol $= 0$ \\
+\code{route\_b4\_uniform\_verify} & $1.00\times 10^8$ samples & 8.102 &
+  max Gibbs err $5.56\times 10^{-18}$; drop excess $1.30\times 10^{-18}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:cprime-exact} records selected exact extrema of $N_k(a)$ over
+all $2\cdot 3^k$ unit classes modulo $3^{k+1}$ for $k = 0,\dots,17$. Every
+level satisfies $\sum N_k(a) = 2\cdot 4^k$ and strict separation
+$N_{\min}(k) < N_{\max}(k)$ for $k \ge 1$. Across $k = 0,\dots,17$, the global
+minimum ratio is $c_3 = 1/(4/3)^3 = 27/64 = 0.421875$ and the global maximum
+is $C_4 = C_5 = 1.8984375$.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\caption{Selected exact pruned inverse-tree extrema $N_k(a)$ for $k=0,\dots,17$
+($387{,}420{,}488$ cumulative unit classes; \texttt{route\_b\_cprime\_exact}).}
+\label{tab:cprime-exact}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$k$ & Unit classes & $N_{\min}$ ($a$) & $N_{\max}$ ($a$) &
+  $c_k = N_{\min}/(4/3)^k$ & $C_k = N_{\max}/(4/3)^k$ \\
+\midrule
+0  & 2           & 1 (1)      & 1 (1)          & 1.000000 & 1.000000 \\
+3  & 54          & 1 (7)      & 4 (2)          & \textbf{0.421875} & 1.687500 \\
+4  & 162         & 2 (4)      & 6 (20)         & 0.632813 & \textbf{1.898438} \\
+5  & 486         & 2 (7)      & 8 (20)         & 0.474609 & \textbf{1.898438} \\
+10 & 118,098     & \textbf{9} (34) & \textbf{32} (14762) & 0.506822 & 1.802032 \\
+14 & 9,565,938   & 27 (700)   & 100 (247040)   & 0.481085 & 1.781795 \\
+15 & 28,697,814  & 36 (727)   & 134 (71624)    & 0.481085 & 1.790704 \\
+16 & 86,093,442  & 48 (2023)  & 178 (7281890)  & 0.481085 & 1.784022 \\
+17 & 258,280,326 & 64 (1780)  & 237 (13613255) & 0.481085 & 1.781516 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Negative control on low-ratio blocks (Subgoal~B2 stop-loss).}
+Before constructivizing B1, we tested whether the two-segment inner-product
+collision bound transfers directly to sparse low-ratio blocks such as
+$(188,6)$ and $(156,6)$ (ratio $< 1/8$, failing \code{AdmissibleRow}).
+Exact binomial DP shows a permanent baseline
+$\log(3/2) \approx 0.4055$ on $E(p)$ due to $\code{wordCode}(w) \not\equiv 0
+\pmod{3}$, adversarial sparse subsets exhibit large positive excess
+$\delta_2 \in [+0.18, +2.55]$ (e.g.\ \code{stride6\_188\_6\_5000}:
+$\delta_2 = +2.551522$; \code{rand\_188\_6\_N729}: $\delta_2 = +0.689297$),
+and $10^8$ real odd Collatz trajectories produce $0$ hits on $(48,6)$,
+$(156,6)$, and $(188,6)$. Following our pre-committed stop-loss rule, direct
+transfer to sparse low-ratio segments was halted immediately.
+
+\section{Formalization Ledger and Provenance}
+\label{sec:ledger}
+
+{\raggedright
+All modules target Lean~v4.36.0 and Mathlib~v4.36.0 (locked by
+\code{lake-manifest.json} at \code{fc4f59e577feb1a4956671bc04ac18aaaf8cd842})
+and compile with zero errors, zero warnings, and zero lines exceeding 100
+characters (Table~\ref{tab:lean}). Running \code{verify\_route\_b\_axioms.lean}
+verifies all 343 public declarations (313 bare + 30 attribute-prefixed) use
+exclusively subsets of \code{[propext, Classical.choice, Quot.sound]}.\par}
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\caption{Lean~4.36.0 module ledger (0 errors, 0 warnings, 0 \texttt{sorry},
+0 \texttt{native\_decide}, 0 custom axioms).}
+\label{tab:lean}
+\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Module & Lines & Max len & Theorems (bare+attr) & Role \\
+\midrule
+\code{InverseTreeCollision.lean} & 1,158 & 99  & 66 (56+10)   & Collision blocks, inner product, \code{strict\_rate} \\
+\code{ExplicitRigid.lean}        & 1,158 & 100 & 32 (32+0)    & Pinsker, Fannes, closed-form rigidity \\
+\code{ExplicitPhaseGap.lean}     & 489   & 99  & 24 (17+7)$^*$ & Swap/B\'ezout, $\exp(-1/(4\cdot 162^d))$ gap \\
+\code{ExplicitUniform.lean}      & 2,164 & 99  & 166 (155+11) & $q{=}2$ Gibbs/projection, \code{uniformNoiseConst} \\
+\code{ExplicitNoRate.lean}       & 1,109 & 100 & 55 (53+2)    & Explicit \code{no\_rate}, single \code{sInf}, barrier \\
+\midrule
+\textbf{Total} & \textbf{6,078} & \textbf{100} & \textbf{343 (313+30)} &
+  Linear DAG; 3 zero-axiom$^*$ declarations \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Acknowledgments and AI-Assistance Statement}
+{\raggedright
+All Lean~4 sources, pinned \code{lake-manifest.json}, \code{verify\_route\_b\_axioms.lean},
+C++17 harnesses, JSON receipts, and audit notes are archived at
+\url{https://github.com/aaddbda/collatz-cprime-explicit-lean} (release
+\code{v1.0.0}). Companion formalizations by the same author are archived on
+Zenodo~\cite{KeSupport841,KeR130,KeRouteA,KeFourier}. This work builds
+directly on the mathematical framework of
+\code{singletaps/collatz-inverse-tree-growth}~\cite{Singletaps2026}.
+
+AI tools assisted with proof exploration, Lean~4 formalization, C++17 audit
+scripting, and manuscript drafting. All mathematical claims in
+Sections~\ref{sec:collision}--\ref{sec:barrier} are strictly backed by the
+type-checked Lean~4.36.0 proofs and \code{\#print axioms} audit summarized in
+Table~\ref{tab:lean}. Unconditional forward Collatz stopping-time odd and
+full-$\N$ density increments are~$0$.\par}
+
+\begin{thebibliography}{99}\raggedright
+
+\bibitem{ApplegateLagarias1995}
+D.~Applegate and J.~C.~Lagarias,
+\emph{Density bounds for the $3x+1$ problem.\ I.\ Tree-search method},
+Math.\ Comp.\ \textbf{64} (1995), no.~209, 411--426.
+
+\bibitem{Audenaert2007}
+K.~M.~R.~Audenaert,
+\emph{A sharp continuity estimate for the von Neumann entropy},
+J.\ Phys.\ A \textbf{40} (2007), no.~28, 8127--8136.
+
+\bibitem{KeSupport841}
+W.~Ke,
+\emph{Collatz inverse paths with a common length and exponent sum} (\code{v1.0.1}),
+Zenodo, 2026,
+\url{https://doi.org/10.5281/zenodo.25530581}.
+
+\bibitem{KeR130}
+W.~Ke,
+\emph{Explicit Collatz predecessor bounds and inverse paths} (\code{r130-v1.0.0}),
+Zenodo, 2026,
+\url{https://doi.org/10.5281/zenodo.25600854}.
+
+\bibitem{KeRouteA}
+W.~Ke,
+\emph{Conditional explicit bounds for generalized $3x+d$ cycles via the
+\code{openai/math} Family~383 interfaces} (\code{v1.1.0}),
+Zenodo, 2026,
+\url{https://doi.org/10.5281/zenodo.25600861}.
+
+\bibitem{KeFourier}
+W.~Ke,
+\emph{Fourier certificates for finite Collatz models} (\code{v1.0.0}),
+Zenodo, 2026,
+\url{https://doi.org/10.5281/zenodo.25567717}.
+
+\bibitem{Kohlenbach2008}
+U.~Kohlenbach,
+\emph{Applied Proof Theory: Proof Interpretations and their Use in Mathematics},
+Springer Monographs in Mathematics, Springer, Berlin, 2008.
+
+\bibitem{KrasikovLagarias2003}
+I.~Krasikov and J.~C.~Lagarias,
+\emph{Bounds for the $3x+1$ problem using difference inequalities},
+Acta Arith.\ \textbf{109} (2003), no.~3, 237--258.
+
+\bibitem{Lagarias1985}
+J.~C.~Lagarias,
+\emph{The $3x+1$ problem and its generalizations},
+Amer.\ Math.\ Monthly \textbf{92} (1985), no.~1, 3--23.
+
+\bibitem{Pinsker1964}
+M.~S.~Pinsker,
+\emph{Information and Information Stability of Random Variables and Processes},
+Holden-Day, San Francisco, 1964.
+
+\bibitem{Singletaps2026}
+\code{singletaps},
+\emph{collatz-inverse-tree-growth},
+Lean~4 formalization of Applegate--Lagarias $C'$, commit
+\code{abebb367e66a9bc160b644778bf053689e194212},
+\url{https://github.com/singletaps/collatz-inverse-tree-growth}, December 2026.
+
+\bibitem{Tao2022}
+T.~Tao,
+\emph{Almost all orbits of the Collatz map attain almost bounded values},
+Forum Math.\ Pi \textbf{10} (2022), e12, 56~pp.
+
+\bibitem{Terras1976}
+R.~Terras,
+\emph{A stopping time problem on the positive integers},
+Acta Arith.\ \textbf{30} (1976), no.~3, 241--252.
+
+\end{thebibliography}
+
+\end{document}
