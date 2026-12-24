@@ -1,11 +1,14 @@
 # Quantitative Constructivization of Pruned Inverse-Tree Collision Bounds, Proof-Mining Barriers, and Finitary Metastability in Lean 4
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25604082.svg)](https://doi.org/10.5281/zenodo.25604082)
+
 Lean 4.36.0 formalization (**5 modules, 6,298 lines, 355 public theorems/lemmas: 324 bare + 31 attr, 4 zero-axiom, zero `sorry`, zero `native_decide`, zero custom axioms**), 9-page self-contained paper PDF, and six multi-threaded C++17 audits (`~7.88 × 10^8` total samples/classes/words, `0` overflows, `0` violations) constructivizing the finite-group collision-bound core of [`singletaps/collatz-inverse-tree-growth`](https://github.com/singletaps/collatz-inverse-tree-growth) (commit `abebb367e66a9bc160b644778bf053689e194212`).
 
 - **Paper PDF (9 pages, Tectonic 0 warnings / 0 boxes):** [paper/route_b_cprime_explicit.pdf](paper/route_b_cprime_explicit.pdf)
 - **Self-contained LaTeX source & arXiv checklist:** [paper/route_b_cprime_explicit.tex](paper/route_b_cprime_explicit.tex) · [paper/ARXIV_CHECKLIST.md](paper/ARXIV_CHECKLIST.md)
 - **Upstream note draft:** [docs/UPSTREAM_ISSUE_DRAFT.md](docs/UPSTREAM_ISSUE_DRAFT.md)
 - **Review & Stage 0 audit docs:** [REVIEW_README.md](REVIEW_README.md) · [docs/ROUTE_B_STAGE0_AUDIT.md](docs/ROUTE_B_STAGE0_AUDIT.md)
+- **Release `v1.1.0` & Zenodo DOI:** [`releases/tag/v1.1.0`](https://github.com/aaddbda/collatz-cprime-explicit-lean/releases/tag/v1.1.0) · Concept DOI [`10.5281/zenodo.25604082`](https://doi.org/10.5281/zenodo.25604082) · `v1.1.0` Version DOI [`10.5281/zenodo.25604083`](https://doi.org/10.5281/zenodo.25604083)
 - **Prior Release `v1.0.0`:** [`releases/tag/v1.0.0`](https://github.com/aaddbda/collatz-cprime-explicit-lean/releases/tag/v1.0.0)
 - **Author:** Wangchaohong Ke (East China University of Science and Technology, `kewangchaohong@gmail.com`)
 
