@@ -367,5 +367,23 @@
 'CollatzLab.ExplicitNoRate.barrierF_eq_top_of_le_half' depends on axioms: [propext, Classical.choice, Quot.sound]
 'CollatzLab.ExplicitNoRate.barrierF_antitone' depends on axioms: [propext, Classical.choice, Quot.sound]
 'CollatzLab.ExplicitNoRate.open_induction_rate_barrier' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CollatzLab.ExplicitNoRate.le_metastableStep_succ' depends on axioms: [propext]
+'CollatzLab.ExplicitNoRate.apply_le_metastableStep_succ' depends on axioms: [propext]
+'CollatzLab.ExplicitNoRate.metastableStep_mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CollatzLab.ExplicitNoRate.noRateThreshold_pos' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CollatzLab.ExplicitNoRate.explicit_finitary_metastability_of_antitone' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'CollatzLab.ExplicitNoRate.explicit_metastable_collision_dichotomy' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'CollatzLab.ExplicitNoRate.iterRate_nonneg' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CollatzLab.ExplicitNoRate.iterRate_succ_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CollatzLab.ExplicitNoRate.iterRate_antitone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CollatzLab.ExplicitNoRate.iterRate_collisionBound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CollatzLab.ExplicitNoRate.explicit_metastable_rateStep_stabilization' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'CollatzLab.ExplicitNoRate.deltaCut_append' depends on axioms: [propext, Classical.choice, Quot.sound]
 'CollatzLab.ExplicitNoRate.tailCut_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+'CollatzLab.ExplicitNoRate.metastableStep_zero' does not depend on any axioms

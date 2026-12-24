@@ -4,6 +4,8 @@ ExplicitUniform refs uniformRigidConst: 3
 ExplicitNoRate imports ExplicitUniform: True
 ExplicitNoRate imports ExplicitRigid directly: False
 ExplicitNoRate refs explicit_uniform_noise: 2
-ExplicitNoRate refs uniformNoiseConst: 3
+ExplicitNoRate refs uniformNoiseConst: 10
 ExplicitNoRate refs hnoise: 0
 ExplicitNoRate refs sInf: 1
+ExplicitNoRate refs metastableStep: 21
+ExplicitNoRate refs explicit_metastable_rateStep_stabilization: 1

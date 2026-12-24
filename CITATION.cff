@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization, paper, or C++17 verification suites, please cite this repository."
-title: "Quantitative Constructivization of Pruned Inverse-Tree Collision Bounds and Barriers in Lean 4"
+title: "Quantitative Constructivization of Pruned Inverse-Tree Collision Bounds, Proof-Mining Barriers, and Finitary Metastability in Lean 4"
 type: software
 authors:
   - family-names: "Ke"
@@ -8,7 +8,7 @@ authors:
     email: "kewangchaohong@gmail.com"
     alias: "canary-kwch"
     affiliation: "East China University of Science and Technology"
-version: "1.0.0"
+version: "1.1.0"
 date-released: "2026-12-24"
 license: Apache-2.0
 repository-code: "https://github.com/aaddbda/collatz-cprime-explicit-lean"
@@ -19,4 +19,5 @@ keywords:
   - lean4
   - mathlib
   - proof-mining
+  - finitary-metastability
   - formal-verification

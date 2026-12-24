@@ -27,7 +27,8 @@
 \newcommand{\code}[1]{\relax\ifmmode\text{\texttt{#1}}\else\begingroup\ttfamily\renewcommand{\_}{\textunderscore\penalty0\relax}#1\endgroup\fi}
 
 \title{Quantitative Constructivization of Pruned Inverse-Tree\\
-Collision Bounds and Barriers in Lean~4}
+Collision Bounds, Proof-Mining Barriers, and Finitary Metastability\\
+in Lean~4}
 
 \author{Wangchaohong Ke\\
 \small East China University of Science and Technology\\
@@ -38,7 +39,7 @@ Collision Bounds and Barriers in Lean~4}
 \begin{document}
 \maketitle
 
-\begin{abstract}
+\begin{abstract}\raggedright
 Let $T(x) = x/2$ ($x$ even) and $T(x) = (3x+1)/2$ ($x$ odd) denote the
 shortcut Collatz map on $\Z$, and let
 $N_k(a) = \#\{x \in \Z : T^k(x) = a,\ 3 \nmid x\}$ count pruned inverse-tree
@@ -48,8 +49,9 @@ The recent Lean~4 formalization \code{singletaps/collatz-inverse-tree-growth}
 conjecture $C'$ non-constructively: there exist $0 < c < C$ with
 $c(4/3)^k < N_k(a) < C(4/3)^k$ for all $k \ge 0$ and $3 \nmid a$.
 We present a modular, zero-\code{sorry}, zero-custom-axiom Lean~4.36.0
-constructivization (5 modules, 6,078 lines, 343 public theorems and lemmas)
-targeting the finite-group collision-bound core of that argument.
+constructivization (5 modules, 6,298 lines, 355 public theorems and lemmas:
+324 bare and 31 attribute-prefixed, 4 zero-axiom) targeting the finite-group
+collision-bound core of that argument.
 Specifically, we:
 (i)~extract the two-segment collision factorization and explicit strict
 rate-drop lemma over $\Z/3^m\Z$ (\code{InverseTreeCollision.lean});
@@ -66,17 +68,23 @@ $1/(2\cdot 3^d) \le |x| \le 1/2$ (\code{ExplicitPhaseGap.lean});
 layer (\code{ExplicitUniform.lean}) into a \code{Filter.atTop}-free
 quantitative \code{no\_rate} chain (\code{ExplicitNoRate.lean}), eliminating
 all external \code{NoiseRegime} assumptions and isolating the sole remaining
-non-constructive step in the collision theorem to a single \code{sInf}
-open-induction call (\code{collision\_bound\_via\_single\_sInf}); and
+non-constructive step in the collision theorem (and downstream through
+\code{CPrime}) to a single \code{sInf} open-induction call
+(\code{collision\_bound\_via\_single\_sInf});
 (v)~prove a formal proof-mining negative control
 (\code{open\_induction\_rate\_barrier}) ruling out naive single-point
 iteration while carefully distinguishing full-modulus bar recursion and
-Tao-style finitary metastability.
-We accompany the formalization with five multi-threaded C++17 audits totaling
-approximately $6.88\times 10^8$ samples/classes/words (including exact
+Tao-style finitary metastability; and
+(vi)~derive a completely zero-\code{sInf}, zero-compactness,
+zero-\code{Filter.atTop} Tao-style finitary metastability theorem
+(\code{explicit\_metastable\_rateStep\_stabilization}) directly from
+\code{explicit\_rate\_drop\_from\_pace}.
+We accompany the formalization with six multi-threaded C++17 audits totaling
+approximately $7.88\times 10^8$ samples/classes/words (including exact
 $N_k(a)$ extrema for $k=0,\dots,17$, verifying
-$0.421875 \le N_k(a)/(4/3)^k \le 1.898438$, and a falsification experiment
-halting direct transfer to sparse low-ratio blocks $6/188, 6/156$).
+$0.421875 \le N_k(a)/(4/3)^k \le 1.898438$, a falsification experiment
+halting direct transfer to sparse low-ratio blocks $6/188, 6/156$, and a
+$10^8$-sample metastability audit).
 This work makes no claim of an unconditional forward Collatz density gain
 (both odd and full-$\N$ stopping-time increments are~$0$) and does not yet
 yield a fully explicit numerical pair $(c_0,C_0)$ for~$C'$.
@@ -123,9 +131,21 @@ distinct locations:
 \end{enumerate}
 
 This paper reports a systematic Lean~4.36.0 constructivization of layers~(1)
-and~(2), together with an exact isolation of layer~(3) and a formal
+and~(2), together with an exact isolation of layer~(3), a formal
 proof-mining barrier showing why naive one-step iteration cannot collapse
-layer~(3) to a closed-form bound.
+layer~(3) to a closed-form bound, and a positive zero-\code{sInf} Tao-style
+finitary metastability theorem extracted directly from the constructive
+rate-drop step. A full source audit of layer~(4)
+(\code{RawStrips} $\to$ \code{GroupRecovery} $\to$ \code{OneInput} $\to$
+\code{CPrime}) confirms that \emph{no} second compactness or \code{sInf}
+open-induction step exists downstream of \code{CollisionTheorem.lean}:
+\code{RawStrips.lean} exports $K = 2e^C$ explicitly,
+\code{GroupPick.lean} uses only countable finite-ladder bookkeeping,
+\code{GroupReady.lean} is already explicit,
+\code{HighSections.lean} invokes an explicit binomial Chernoff bound
+(exponent $-k/40000$), and \code{BridgeCounts.lean}/\code{CPrime.lean}
+use \code{sInf}/\code{sSup} solely as notation for attained extrema on
+finite nonempty sets.
 
 \paragraph{Explicit scope boundaries.}
 We state four hard boundaries up front:
@@ -136,12 +156,11 @@ We state four hard boundaries up front:
     Unconditional odd and full-$\N$ stopping-time density increments for
     $3x+1$ are~$0$.
   \item \textbf{Not yet a complete explicit $(c_0,C_0)$ for $C'$.}
-    Our flagship theorem \code{collision\_bound\_via\_single\_sInf} removes
+    Our theorem \code{collision\_bound\_via\_single\_sInf} removes
     every compactness, \code{Filter.atTop}, and external \code{hnoise}
     assumption, leaving exactly \emph{one} \code{sInf Rates} call inside the
-    collision-bound pipeline; downstream wiring through
-    \code{RawStrips} $\to$ \code{GroupRecovery} $\to$ \code{OneInput} $\to$
-    \code{CPrime} remains open future work.
+    collision-bound pipeline; full end-to-end explicit extraction of
+    $(c_0,C_0)$ through \code{CPrime} remains open future work.
   \item \textbf{Computable vs.\ tight numerical bounds.}
     Our closed-form constants \code{uniformRigidConst} and
     \code{explicitPhaseGapConst} are primitive-recursively computable. At the
@@ -149,9 +168,9 @@ We state four hard boundaries up front:
     however, $1/(4\cdot 162^{2^{60}})$ is astronomically small---we make no
     claim that our general bounds match the empirical ratios
     $c_k \approx 0.481$, $C_k \approx 1.782$ observed at $k \le 17$.
-  \item \textbf{Standard axioms only.} All 343 public declarations across
+  \item \textbf{Standard axioms only.} All 355 public declarations across
     5 modules depend exclusively on subsets of
-    \code{[propext, Classical.choice, Quot.sound]} (3 depend on no axioms),
+    \code{[propext, Classical.choice, Quot.sound]} (4 depend on no axioms),
     with zero \code{sorry}, \code{admit}, \code{axiom},
     \code{native\_decide}, \code{unsafe}, or \code{implemented\_by}.
 \end{enumerate}
@@ -436,15 +455,104 @@ because at $\delta = 1/2$ taking $K_{\mathrm{mod}}(\eta) = 2/\eta$ makes the
 antecedent true and contradicts $f(1/2) = +\infty$. In the sense of proof
 mining~\cite{Kohlenbach2008}, extracting an explicit witness from the
 full-modulus \code{sInf} open induction requires higher-order bar recursion or
-Tao-style finitary metastability (or a $K_{\mathrm{mod}}$-independent uniform
-rate drop).
+Tao-style finitary metastability~\cite{Tao2008} (or a
+$K_{\mathrm{mod}}$-independent uniform rate drop).
 \end{remark}
+
+\section{Zero-\texorpdfstring{\texttt{sInf}}{sInf} Tao-Style Finitary Metastability}
+\label{sec:metastability}
+
+In Section~7 of \code{ExplicitNoRate.lean}, we complement the negative
+barrier with a fully constructive, zero-\code{sInf}, zero-compactness,
+zero-\code{Filter.atTop} finitary metastability theorem in the sense of
+Tao~\cite{Tao2008}. For any growth function $F : \N \to \N$, define the
+recursive metastable horizon (\code{metastableStep F k}) by
+\[
+  n_0 := 0, \qquad n_{k+1} := \max(n_k,\, F(n_k)).
+\]
+
+\begin{theorem}[Explicit finitary metastability for antitone sequences]
+\label{thm:meta-antitone}
+\raggedright
+(\code{explicit\_finitary\_metastability\_of\_antitone}.)
+Let $M_0 \ge 0$, $\varepsilon > 0$, $F : \N \to \N$, and let
+$\delta : \N \to \R$ be antitone with $0 \le \delta(n)$ for all $n$ and
+$\delta(0) \le M_0$. Then there exists $k < \code{ceilPos}(M_0/\varepsilon)$
+such that for all $m \in [n_k, F(n_k)]$,
+\[
+  \delta(n_k) - \delta(m) < \varepsilon.
+\]
+\end{theorem}
+
+\begin{proof}
+Suppose for contradiction that for every
+$k < K := \code{ceilPos}(M_0/\varepsilon)$ there exists
+$m_k \in [n_k, F(n_k)]$ with $\varepsilon \le \delta(n_k) - \delta(m_k)$.
+Because $m_k \le F(n_k) \le n_{k+1}$ and $\delta$ is antitone,
+$\varepsilon \le \delta(n_k) - \delta(n_{k+1})$. Telescoping over
+$k = 0,\dots,K-1$ gives $K\varepsilon \le \delta(0) - \delta(n_K) \le M_0$,
+contradicting $K > M_0/\varepsilon$.
+\end{proof}
+
+Now let $N(\delta) := \code{noRateThreshold}(B,\tau,\delta,K_{\mathrm{mod}}(\delta),
+\code{uniformNoiseConst}(B,\delta,K_{\mathrm{mod}}(\delta)))$ and define
+the one-step rate map and iterated sequences (containing zero \code{sInf}
+calls):
+\[
+\begin{aligned}
+  \code{rateStep}(B,\tau,K_{\mathrm{mod}},\delta)
+  &:= \begin{cases}
+    \max(0,\, \delta - 1/N(\delta)), & \delta > 0, \\
+    0, & \delta \le 0,
+  \end{cases}\\
+  \delta_0 := \code{blockCeiling}(B), \qquad
+  \delta_{k+1} &:= \code{rateStep}(B,\tau,K_{\mathrm{mod}},\delta_k),\\
+  C_0 := 0, \qquad
+  C_{k+1} &:= \begin{cases}
+    \code{blockCeiling}(B)\cdot N(\delta_k) + 1, & \delta_k > 0, \\
+    C_k, & \delta_k \le 0.
+  \end{cases}
+\end{aligned}
+\]
+By induction using Theorem~\ref{thm:rate-drop} (and hence wired directly
+through \code{ExplicitUniform} and \code{ExplicitRigid}), the invariant
+\code{iterRate\_collisionBound} establishes
+\[
+  \code{ExplicitCollisionBound}\bigl(\code{AdmissibleRow}\ B,\ \tau,\
+  \delta_k,\ C_k\bigr)
+\]
+for every $k \in \N$.
+
+\begin{theorem}[Zero-\texttt{sInf} metastable stabilization of iterated rate drops]
+\label{thm:meta-ratestep}
+\raggedright
+(\code{explicit\_metastable\_rateStep\_stabilization}.)
+For any $B \in \N$, $\tau > 0$, $\varepsilon > 0$, growth function
+$F : \N \to \N$, and covering modulus family $K_{\mathrm{mod}}$ valid along
+the positive iterates of $\delta_k = \code{iterRate}(B,\tau,K_{\mathrm{mod}},k)$,
+there exists $k < \code{ceilPos}(\code{blockCeiling}(B)/\varepsilon)$ such
+that, setting $n = n_k$ and $\delta_n = \code{iterRate}(n)$, we have
+$\code{ExplicitCollisionBound}(\code{AdmissibleRow}\ B, \tau, \delta_n, C_n)$
+and either:
+\begin{enumerate}\raggedright
+  \item $\delta_n \le \varepsilon$, yielding
+    $\code{ExplicitCollisionBound}(\code{AdmissibleRow}\ B, \tau, \varepsilon, C_n)$
+    directly; or
+  \item $\delta_n > \varepsilon$, $\delta_n - \delta_m < \varepsilon$ for all
+    $m \in [n, F(n)]$, and $N(\delta_n) > 1/\varepsilon$ whenever
+    $n + 1 \le F(n)$ and $\delta_{n+1} > 0$.
+\end{enumerate}
+\end{theorem}
+
+We also formalize the general dichotomy
+\code{explicit\_metastable\_collision\_dichotomy} for any antitone sequence of
+valid collision-bound rates starting below \code{blockCeiling}$(B)$.
 
 \section{Numerical Verification and Low-Ratio Stop-Loss}
 \label{sec:numerics}
 
-Five multi-threaded C++17 harnesses (128-bit integer guards, 0 overflows,
-0 violations) totaling approximately $6.88 \times 10^8$ samples, unit classes,
+Six multi-threaded C++17 harnesses (128-bit integer guards, 0 overflows,
+0 violations) totaling approximately $7.88 \times 10^8$ samples, unit classes,
 or words were run alongside the Lean~4 development (Table~\ref{tab:suites}).
 
 \begin{table}[ht]
@@ -468,6 +576,8 @@ Suite & Scale & Time (s) & Key verified metrics \\
   $5\times 10^7$ row lists + $5\times 10^7$ barrier trials, viol $= 0$ \\
 \code{route\_b4\_uniform\_verify} & $1.00\times 10^8$ samples & 8.102 &
   max Gibbs err $5.56\times 10^{-18}$; drop excess $1.30\times 10^{-18}$ \\
+\code{route\_b5\_metastability} & $1.00\times 10^8$ samples & 4.194 &
+  $\max k{=}141$; $3\times 10^7$ plateau hits; viol $= 0$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -524,7 +634,7 @@ All modules target Lean~v4.36.0 and Mathlib~v4.36.0 (locked by
 \code{lake-manifest.json} at \code{fc4f59e577feb1a4956671bc04ac18aaaf8cd842})
 and compile with zero errors, zero warnings, and zero lines exceeding 100
 characters (Table~\ref{tab:lean}). Running \code{verify\_route\_b\_axioms.lean}
-verifies all 343 public declarations (313 bare + 30 attribute-prefixed) use
+verifies all 355 public declarations (324 bare + 31 attribute-prefixed) use
 exclusively subsets of \code{[propext, Classical.choice, Quot.sound]}.\par}
 
 \begin{table}[ht]
@@ -541,10 +651,10 @@ Module & Lines & Max len & Theorems (bare+attr) & Role \\
 \code{ExplicitRigid.lean}        & 1,158 & 100 & 32 (32+0)    & Pinsker, Fannes, closed-form rigidity \\
 \code{ExplicitPhaseGap.lean}     & 489   & 99  & 24 (17+7)$^*$ & Swap/B\'ezout, $\exp(-1/(4\cdot 162^d))$ gap \\
 \code{ExplicitUniform.lean}      & 2,164 & 99  & 166 (155+11) & $q{=}2$ Gibbs/projection, \code{uniformNoiseConst} \\
-\code{ExplicitNoRate.lean}       & 1,109 & 100 & 55 (53+2)    & Explicit \code{no\_rate}, single \code{sInf}, barrier \\
+\code{ExplicitNoRate.lean}       & 1,329 & 100 & 67 (64+3)$^\dagger$ & \code{no\_rate}, \code{sInf}, barrier, metastability \\
 \midrule
-\textbf{Total} & \textbf{6,078} & \textbf{100} & \textbf{343 (313+30)} &
-  Linear DAG; 3 zero-axiom$^*$ declarations \\
+\textbf{Total} & \textbf{6,298} & \textbf{100} & \textbf{355 (324+31)} &
+  Linear DAG; 4 zero-axiom ($^*3$, $^\dagger 1$) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -554,16 +664,16 @@ Module & Lines & Max len & Theorems (bare+attr) & Role \\
 All Lean~4 sources, pinned \code{lake-manifest.json}, \code{verify\_route\_b\_axioms.lean},
 C++17 harnesses, JSON receipts, and audit notes are archived at
 \url{https://github.com/aaddbda/collatz-cprime-explicit-lean} (release
-\code{v1.0.0}). Companion formalizations by the same author are archived on
+\code{v1.1.0}). Companion formalizations by the same author are archived on
 Zenodo~\cite{KeSupport841,KeR130,KeRouteA,KeFourier}. This work builds
 directly on the mathematical framework of
 \code{singletaps/collatz-inverse-tree-growth}~\cite{Singletaps2026}.
 
 AI tools assisted with proof exploration, Lean~4 formalization, C++17 audit
 scripting, and manuscript drafting. All mathematical claims in
-Sections~\ref{sec:collision}--\ref{sec:barrier} are strictly backed by the
-type-checked Lean~4.36.0 proofs and \code{\#print axioms} audit summarized in
-Table~\ref{tab:lean}. Unconditional forward Collatz stopping-time odd and
+Sections~\ref{sec:collision}--\ref{sec:metastability} are strictly backed by
+the type-checked Lean~4.36.0 proofs and \code{\#print axioms} audit summarized
+in Table~\ref{tab:lean}. Unconditional forward Collatz stopping-time odd and
 full-$\N$ density increments are~$0$.\par}
 
 \begin{thebibliography}{99}\raggedright
@@ -629,6 +739,12 @@ Holden-Day, San Francisco, 1964.
 Lean~4 formalization of Applegate--Lagarias $C'$, commit
 \code{abebb367e66a9bc160b644778bf053689e194212},
 \url{https://github.com/singletaps/collatz-inverse-tree-growth}, December 2026.
+
+\bibitem{Tao2008}
+T.~Tao,
+\emph{Norm convergence of multiple ergodic averages for commuting
+transformations},
+Ergodic Theory Dynam.\ Systems \textbf{28} (2008), no.~2, 657--688.
 
 \bibitem{Tao2022}
 T.~Tao,

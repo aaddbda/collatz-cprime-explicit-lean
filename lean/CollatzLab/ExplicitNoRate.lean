@@ -35,6 +35,10 @@ now **directly wired** to `CollatzLab.ExplicitUniform` (and hence `ExplicitRigid
    used in `collision_bound_via_single_sInf`; extracting an explicit bound from the full-modulus
    `sInf` open induction requires higher-order bar recursion / Tao-style finitary metastability
    (or a `K_mod`-independent rate drop).
+5. **Constructive Tao-style finitary metastability (Section 7, ZERO `sInf`)**: proves
+   `explicit_finitary_metastability_of_antitone`, `explicit_metastable_collision_dichotomy`,
+   and `explicit_metastable_rateStep_stabilization`, extracting an explicit finite stability
+   interval `[n_k, F n_k]` for ANY growth function `F : ℕ → ℕ` within `k < ceilPos (M0 / ε)`.
 
 Boundary note: Unconditional forward Collatz odd and full-`ℕ` density increments are `0`.
 -/
@@ -1105,5 +1109,221 @@ theorem open_induction_rate_barrier (Φ : ℝ → ℝ) (hΦ : ∀ C : ℝ, 0 ≤
     rw [div_le_iff₀ hd_pos]
     have := (div_le_iff₀ (by positivity : 0 < 2 * C + 1)).mp hd_lb
     linarith only [this]
+
+/-! ## Section 7: Tao-Style Finitary Metastability (Zero `sInf`, Zero Compactness) -/
+
+/-- Recursive metastable horizon `n_0 = 0`, `n_{k+1} = max (n_k) (F n_k)`. -/
+def metastableStep (F : ℕ → ℕ) : ℕ → ℕ
+  | 0 => 0
+  | k + 1 => max (metastableStep F k) (F (metastableStep F k))
+
+@[simp] theorem metastableStep_zero (F : ℕ → ℕ) : metastableStep F 0 = 0 := rfl
+
+theorem le_metastableStep_succ (F : ℕ → ℕ) (k : ℕ) :
+    metastableStep F k ≤ metastableStep F (k + 1) := le_max_left _ _
+
+theorem apply_le_metastableStep_succ (F : ℕ → ℕ) (k : ℕ) :
+    F (metastableStep F k) ≤ metastableStep F (k + 1) := le_max_right _ _
+
+theorem metastableStep_mono (F : ℕ → ℕ) : Monotone (metastableStep F) :=
+  monotone_nat_of_le_succ (le_metastableStep_succ F)
+
+/-- Helper: `noRateThreshold` is always strictly positive. -/
+theorem noRateThreshold_pos (B : ℕ) (τ δ : ℝ) (K_mod : ℝ → ℝ) (D_fn : ℕ → ℝ → ℝ) :
+    0 < noRateThreshold B τ δ K_mod D_fn := by
+  cases hJ : jIters B τ δ with
+  | zero => dsimp only [noRateThreshold]; rw [hJ]; exact ceilPos_pos _
+  | succ j =>
+    dsimp only [noRateThreshold]; rw [hJ]
+    exact (ceilPos_pos _).trans_le ((le_max_right _ _).trans (le_max_right _ _))
+
+/-- **Explicit Tao-Style Finitary Metastability for Antitone Sequences**:
+for ANY growth function `F : ℕ → ℕ` and any nonnegative antitone sequence `δ : ℕ → ℝ` with
+`δ 0 ≤ M0`, there exists `k < ceilPos (M0 / ε)` such that `δ` drops by `< ε` on the entire
+finite interval `[metastableStep F k, F (metastableStep F k)]`. ZERO `sInf`, ZERO compactness,
+ZERO `Filter.atTop`! -/
+theorem explicit_finitary_metastability_of_antitone {M0 ε : ℝ} (_hM0 : 0 ≤ M0) (hε : 0 < ε)
+    (F : ℕ → ℕ) {δ : ℕ → ℝ} (hanti : Antitone δ) (hnn : ∀ n, 0 ≤ δ n) (h0 : δ 0 ≤ M0) :
+    ∃ k < ceilPos (M0 / ε),
+      ∀ m, metastableStep F k ≤ m → m ≤ F (metastableStep F k) →
+        δ (metastableStep F k) - δ m < ε := by
+  set K := ceilPos (M0 / ε)
+  by_contra! h
+  have hstep : ∀ k ∈ range K,
+      ε ≤ δ (metastableStep F k) - δ (metastableStep F (k + 1)) := by
+    intro k hk
+    obtain ⟨m, hm1, hm2, hdrop⟩ := h k (mem_range.mp hk)
+    have hle : δ (metastableStep F (k + 1)) ≤ δ m :=
+      hanti (hm2.trans (apply_le_metastableStep_succ F k))
+    linarith only [hdrop, hle]
+  have hsum := sum_le_sum hstep
+  rw [sum_const, card_range, nsmul_eq_mul,
+    sum_range_sub' (fun k => δ (metastableStep F k)) K] at hsum
+  simp only [metastableStep_zero] at hsum
+  have hlt : M0 / ε < (K : ℝ) := lt_ceilPos _
+  have hprod : M0 < (K : ℝ) * ε := (div_lt_iff₀ hε).mp hlt
+  linarith only [hsum, h0, hnn (metastableStep F K), hprod]
+
+/-- **Explicit Metastable Collision Dichotomy** (ZERO `sInf`, invokes `explicit_rate_drop_from_pace`
+directly): for any antitone sequence of valid collision-bound rates `δ n` starting at
+`δ 0 ≤ blockCeiling B` and any `F : ℕ → ℕ`, within `k < ceilPos (blockCeiling B / ε)` either
+`δ n_k ≤ ε` (yielding an `ε`-rate bound directly) or `δ` stabilizes within `ε` across
+`[n_k, F n_k]` while any `Pace` modulus yields an explicit `explicit_rate_drop_from_pace` step. -/
+theorem explicit_metastable_collision_dichotomy {B : ℕ} {τ ε : ℝ} (hτ : 0 < τ) (hε : 0 < ε)
+    (F : ℕ → ℕ) {δ C : ℕ → ℝ} (hanti : Antitone δ) (hnn : ∀ n, 0 ≤ δ n)
+    (h0 : δ 0 ≤ blockCeiling B)
+    (hbd : ∀ n, ExplicitCollisionBound (AdmissibleRow B) τ (δ n) (C n)) :
+    ∃ k < ceilPos (blockCeiling B / ε),
+      let n := metastableStep F k
+      (δ n ≤ ε ∧ ExplicitCollisionBound (AdmissibleRow B) τ ε (C n)) ∨
+        (ε < δ n ∧
+          (∀ m, n ≤ m → m ≤ F n → δ n - δ m < ε) ∧
+          ∀ K_mod : ℝ → ℝ, (∀ η, 0 < η → 0 ≤ K_mod η) →
+            (∀ η, 0 < η → Covers B (blockTarget τ (δ n)) η (K_mod η)) →
+            let N := noRateThreshold B τ (δ n) K_mod (uniformNoiseConst B (δ n) K_mod)
+            ExplicitCollisionBound (AdmissibleRow B) τ (δ n - 1 / (N : ℝ))
+              (blockCeiling B * (N : ℝ) + 1)) := by
+  obtain ⟨k, hk, hmeta⟩ := explicit_finitary_metastability_of_antitone
+    (blockCeiling_nonneg B) hε F hanti hnn h0
+  refine ⟨k, hk, ?_⟩
+  set n := metastableStep F k
+  by_cases hle : δ n ≤ ε
+  · exact Or.inl ⟨hle, explicit_collisionBound_weaken (hbd n) hle⟩
+  · have hpos : 0 < δ n := hε.trans (lt_of_not_ge hle)
+    refine Or.inr ⟨lt_of_not_ge hle, hmeta, ?_⟩
+    intro K_mod hK_nn hcov
+    exact explicit_rate_drop_from_pace hτ hpos K_mod hK_nn hcov
+
+/-- One constructive rate-drop step induced by `explicit_rate_drop_from_pace`. -/
+noncomputable def rateStep (B : ℕ) (τ : ℝ) (K_mod : ℝ → ℝ → ℝ) (δ : ℝ) : ℝ :=
+  if 0 < δ then
+    max 0 (δ - 1 / (noRateThreshold B τ δ (K_mod δ) (uniformNoiseConst B δ (K_mod δ)) : ℝ))
+  else 0
+
+/-- Iterated rate sequence starting at `blockCeiling B` (ZERO `sInf`). -/
+noncomputable def iterRate (B : ℕ) (τ : ℝ) (K_mod : ℝ → ℝ → ℝ) : ℕ → ℝ
+  | 0 => blockCeiling B
+  | k + 1 => rateStep B τ K_mod (iterRate B τ K_mod k)
+
+/-- Companion explicit constant sequence matching `iterRate`. -/
+noncomputable def iterConst (B : ℕ) (τ : ℝ) (K_mod : ℝ → ℝ → ℝ) : ℕ → ℝ
+  | 0 => 0
+  | k + 1 =>
+    let δ := iterRate B τ K_mod k
+    if 0 < δ then
+      blockCeiling B *
+        (noRateThreshold B τ δ (K_mod δ) (uniformNoiseConst B δ (K_mod δ)) : ℝ) + 1
+    else iterConst B τ K_mod k
+
+theorem iterRate_nonneg (B : ℕ) (τ : ℝ) (K_mod : ℝ → ℝ → ℝ) (k : ℕ) :
+    0 ≤ iterRate B τ K_mod k := by
+  cases k with
+  | zero => exact blockCeiling_nonneg B
+  | succ k =>
+    unfold iterRate rateStep
+    split_ifs
+    · exact le_max_left _ _
+    · exact le_rfl
+
+theorem iterRate_succ_le (B : ℕ) (τ : ℝ) (K_mod : ℝ → ℝ → ℝ) (k : ℕ) :
+    iterRate B τ K_mod (k + 1) ≤ iterRate B τ K_mod k := by
+  change rateStep B τ K_mod (iterRate B τ K_mod k) ≤ iterRate B τ K_mod k
+  unfold rateStep
+  split_ifs with hpos
+  · refine max_le hpos.le ?_
+    have hinv : (0 : ℝ) ≤ 1 / (noRateThreshold B τ (iterRate B τ K_mod k)
+        (K_mod (iterRate B τ K_mod k))
+        (uniformNoiseConst B (iterRate B τ K_mod k) (K_mod (iterRate B τ K_mod k))) : ℝ) := by
+      positivity
+    linarith only [hinv]
+  · exact le_of_eq (le_antisymm (iterRate_nonneg B τ K_mod k) (le_of_not_gt hpos))
+
+theorem iterRate_antitone (B : ℕ) (τ : ℝ) (K_mod : ℝ → ℝ → ℝ) :
+    Antitone (iterRate B τ K_mod) :=
+  antitone_nat_of_succ_le (iterRate_succ_le B τ K_mod)
+
+theorem iterRate_collisionBound {B : ℕ} {τ : ℝ} (hτ : 0 < τ) (K_mod : ℝ → ℝ → ℝ)
+    (hK_nn : ∀ k η, 0 < iterRate B τ K_mod k → 0 < η → 0 ≤ K_mod (iterRate B τ K_mod k) η)
+    (hcov : ∀ k η, 0 < iterRate B τ K_mod k → 0 < η →
+      Covers B (blockTarget τ (iterRate B τ K_mod k)) η (K_mod (iterRate B τ K_mod k) η))
+    (k : ℕ) :
+    ExplicitCollisionBound (AdmissibleRow B) τ (iterRate B τ K_mod k)
+      (iterConst B τ K_mod k) := by
+  induction k with
+  | zero =>
+    exact explicit_collisionBound_init hτ.le (blockCeiling_nonneg B)
+      (fun _ hp => collisionEnergy_le_blockCeiling_of_admissible hp)
+  | succ k ih =>
+    set δ := iterRate B τ K_mod k
+    by_cases hpos : 0 < δ
+    · have hdrop := explicit_rate_drop_from_pace hτ hpos (K_mod δ)
+        (fun η hη => hK_nn k η hpos hη) (fun η hη => hcov k η hpos hη)
+      set N := noRateThreshold B τ δ (K_mod δ) (uniformNoiseConst B δ (K_mod δ))
+      have heq_r : iterRate B τ K_mod (k + 1) = max 0 (δ - 1 / (N : ℝ)) := by
+        change rateStep B τ K_mod δ = _; unfold rateStep; rw [ite_eq_left hpos]
+      have heq_c : iterConst B τ K_mod (k + 1) = blockCeiling B * (N : ℝ) + 1 := by
+        unfold iterConst; rw [ite_eq_left hpos]
+      rw [heq_r, heq_c]
+      exact explicit_collisionBound_weaken hdrop (le_max_right _ _)
+    · have h0 : δ = 0 := le_antisymm (le_of_not_gt hpos) (iterRate_nonneg B τ K_mod k)
+      have heq_r : iterRate B τ K_mod (k + 1) = 0 := by
+        change rateStep B τ K_mod δ = _; unfold rateStep; rw [ite_eq_right hpos]
+      have heq_c : iterConst B τ K_mod (k + 1) = iterConst B τ K_mod k := by
+        change (if 0 < δ then _ else iterConst B τ K_mod k) = iterConst B τ K_mod k
+        rw [ite_eq_right hpos]
+      rw [heq_r, heq_c, ← h0]; exact ih
+
+/-- **Crown-Jewel Zero-`sInf` Tao Finitary Metastability Theorem**:
+directly iterates `explicit_rate_drop_from_pace` (wired through `ExplicitUniform` and
+`ExplicitRigid.explicit_uniform_rigid`) with ZERO `sInf`, ZERO compactness, and ZERO
+`Filter.atTop`. For any `F : ℕ → ℕ` and `ε > 0`, within `k < ceilPos (blockCeiling B / ε)`
+the metastable index `n = metastableStep F k` achieves a verified collision bound at rate `δn`
+and either reaches `δn ≤ ε` or stabilizes within `ε` across `[n, F n]` (forcing
+`noRateThreshold > 1 / ε` whenever `n + 1 ≤ F n` and `iterRate (n + 1) > 0`). -/
+theorem explicit_metastable_rateStep_stabilization {B : ℕ} {τ ε : ℝ}
+    (hτ : 0 < τ) (hε : 0 < ε) (F : ℕ → ℕ) (K_mod : ℝ → ℝ → ℝ)
+    (hK_nn : ∀ k η, 0 < iterRate B τ K_mod k → 0 < η → 0 ≤ K_mod (iterRate B τ K_mod k) η)
+    (hcov : ∀ k η, 0 < iterRate B τ K_mod k → 0 < η →
+      Covers B (blockTarget τ (iterRate B τ K_mod k)) η (K_mod (iterRate B τ K_mod k) η)) :
+    ∃ k < ceilPos (blockCeiling B / ε),
+      let n := metastableStep F k
+      let δn := iterRate B τ K_mod n
+      ExplicitCollisionBound (AdmissibleRow B) τ δn (iterConst B τ K_mod n) ∧
+        (δn ≤ ε ∧ ExplicitCollisionBound (AdmissibleRow B) τ ε (iterConst B τ K_mod n) ∨
+          ε < δn ∧
+            (∀ m, n ≤ m → m ≤ F n → δn - iterRate B τ K_mod m < ε) ∧
+            (n + 1 ≤ F n → 0 < iterRate B τ K_mod (n + 1) →
+              1 / ε < (noRateThreshold B τ δn (K_mod δn)
+                (uniformNoiseConst B δn (K_mod δn)) : ℝ))) := by
+  have hanti := iterRate_antitone B τ K_mod
+  have hnn := iterRate_nonneg B τ K_mod
+  obtain ⟨k, hk, hmeta⟩ := explicit_finitary_metastability_of_antitone
+    (blockCeiling_nonneg B) hε F hanti hnn le_rfl
+  set n := metastableStep F k
+  set δn := iterRate B τ K_mod n
+  have hbd := iterRate_collisionBound hτ K_mod hK_nn hcov n
+  refine ⟨k, hk, hbd, ?_⟩
+  by_cases hle : δn ≤ ε
+  · exact Or.inl ⟨hle, explicit_collisionBound_weaken hbd hle⟩
+  · have hgt : ε < δn := lt_of_not_ge hle
+    have hpos : 0 < δn := hε.trans hgt
+    refine Or.inr ⟨hgt, hmeta, ?_⟩
+    intro hF hnext
+    have hdrop := hmeta (n + 1) (Nat.le_succ n) hF
+    set N := noRateThreshold B τ δn (K_mod δn) (uniformNoiseConst B δn (K_mod δn))
+    have hN_pos : (0 : ℝ) < (N : ℝ) := Nat.cast_pos.mpr (noRateThreshold_pos ..)
+    have hstep_eq : iterRate B τ K_mod (n + 1) = max 0 (δn - 1 / (N : ℝ)) := by
+      change rateStep B τ K_mod δn = _; unfold rateStep; rw [ite_eq_left hpos]
+    have hsub_pos : 0 < δn - 1 / (N : ℝ) := by
+      rw [hstep_eq] at hnext
+      exact lt_of_le_of_ne (by
+        by_contra! hneg
+        rw [max_eq_left hneg.le] at hnext; exact hnext.false) fun h0 => by
+        rw [← h0, max_self] at hnext; exact hnext.false
+    have hinv_lt : 1 / (N : ℝ) < ε := by
+      rw [hstep_eq, max_eq_right hsub_pos.le] at hdrop
+      linarith only [hdrop]
+    have hmul := (div_lt_iff₀ hN_pos).mp hinv_lt
+    exact (div_lt_iff₀ hε).mpr (by linarith only [hmul])
 
 end CollatzLab.ExplicitNoRate

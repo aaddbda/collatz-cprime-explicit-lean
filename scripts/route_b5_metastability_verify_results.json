@@ -1,0 +1,18 @@
+{
+  "script": "scripts/route_b5_metastability_verify.cpp",
+  "threads": 16,
+  "total_samples": 100000000,
+  "elapsed_sec": 4.194,
+  "overflows": 0,
+  "suite1_samples": 40000000,
+  "suite1_max_k_used": 141,
+  "suite1_viol": 0,
+  "suite2_samples": 30000000,
+  "suite2_low_branch": 209897,
+  "suite2_plateau_branch": 29790103,
+  "suite2_viol": 0,
+  "suite3_samples": 30000000,
+  "suite3_plateau_hits": 30000000,
+  "suite3_viol": 0,
+  "verified": true
+}

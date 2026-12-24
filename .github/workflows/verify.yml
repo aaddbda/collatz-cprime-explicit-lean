@@ -15,7 +15,7 @@ jobs:
           python-version: '3.12'
       - name: Verify bundle SHA-256 manifest
         run: sha256sum -c SHA256SUMS.txt
-      - name: Verify Lean hygiene, wiring, 343 axioms receipt, and 5 JSON audits
+      - name: Verify Lean hygiene, wiring, 355 axioms receipt, and 6 JSON audits
         run: |
           python3 - <<'PY'
           import json, re
@@ -64,14 +64,16 @@ jobs:
           assert "import CollatzLab.ExplicitRigid" not in n_code
           assert len(re.findall(r"\bhnoise\b", n_code)) == 0
           assert len(re.findall(r"\bsInf\b", n_code)) == 1
-          print("PASS DAG wiring audit (0 hnoise, 1 sInf, no direct ExplicitRigid import)")
+          assert "metastableStep" in n_code
+          assert "explicit_metastable_rateStep_stabilization" in n_code
+          print("PASS DAG wiring & metastability audit (0 hnoise, 1 sInf, no direct ExplicitRigid import)")
 
           ax = Path("receipts/axioms_audit.txt").read_text(encoding="utf-8")
           entries = re.findall(
               r"'(.+?)'\s+(does not depend on any axioms|depends on axioms:\s*\[([^\]]*)\])",
               ax, flags=re.S,
           )
-          assert len(entries) == 343, f"Expected 343 axiom entries, got {len(entries)}"
+          assert len(entries) == 355, f"Expected 355 axiom entries, got {len(entries)}"
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           no_ax = 0
           for name, _, body in entries:
@@ -80,8 +82,8 @@ jobs:
               else:
                   axs = {s.strip() for s in body.split(",") if s.strip()}
                   assert axs.issubset(allowed), f"Non-standard axioms for {name}: {axs}"
-          assert no_ax == 3, f"Expected 3 zero-axiom entries, got {no_ax}"
-          print("PASS 343/343 axiom receipt entries clean (3 zero-axiom)")
+          assert no_ax == 4, f"Expected 4 zero-axiom entries, got {no_ax}"
+          print("PASS 355/355 axiom receipt entries clean (4 zero-axiom)")
 
           json_files = [
               "scripts/route_b_cprime_exact_results.json",
@@ -89,19 +91,21 @@ jobs:
               "scripts/route_b2_explicit_const_verify_results.json",
               "scripts/route_b3_norate_verify_results.json",
               "scripts/route_b4_uniform_verify_results.json",
+              "scripts/route_b5_metastability_verify_results.json",
           ]
           for jf in json_files:
               data = json.loads(Path(jf).read_text(encoding="utf-8"))
               assert data.get("verified") is True, f"{jf} verified != true"
               assert data.get("overflow_count", 0) == 0 and data.get("overflows", 0) == 0, f"{jf} overflow != 0"
-          print("PASS all 5 C++17 numerical audit JSON receipts")
+          print("PASS all 6 C++17 numerical audit JSON receipts")
           PY
-      - name: Compile all 5 C++17 verification harnesses
+      - name: Compile all 6 C++17 verification harnesses
         run: |
           g++ -O3 -std=c++17 -pthread scripts/route_b_cprime_exact.cpp -o /tmp/ci_b0
           g++ -O3 -std=c++17 -pthread scripts/route_b_collision_probe.cpp -o /tmp/ci_b1
           g++ -O3 -std=c++17 -pthread scripts/route_b2_explicit_const_verify.cpp -o /tmp/ci_b2
           g++ -O3 -std=c++17 -pthread scripts/route_b3_norate_verify.cpp -o /tmp/ci_b3
           g++ -O3 -std=c++17 -pthread scripts/route_b4_uniform_verify.cpp -o /tmp/ci_b4
-          rm -f /tmp/ci_b0 /tmp/ci_b1 /tmp/ci_b2 /tmp/ci_b3 /tmp/ci_b4
-          echo "PASS all 5 C++17 harnesses compiled cleanly"
+          g++ -O3 -std=c++17 -pthread scripts/route_b5_metastability_verify.cpp -o /tmp/ci_b5
+          rm -f /tmp/ci_b0 /tmp/ci_b1 /tmp/ci_b2 /tmp/ci_b3 /tmp/ci_b4 /tmp/ci_b5
+          echo "PASS all 6 C++17 harnesses compiled cleanly"

@@ -228,5 +228,30 @@ Per `REVIEW_ROUTE_B_FOR_AGENT.md`, all 4 peer-review findings (1 P0, 2 P1, 1 P2)
    - Cumulative Route B numerical verification total across all 5 suites: **`~6.88 × 10^8`** samples/classes/words (`overflow=0`, `verified=true`).
    - Unconditional forward Collatz odd and full-`ℕ` stopping-time density increments: **`0`**.
 
+---
+
+## 10. Round B5 Closure (`ROUTE-B5`): Tao-Style Finitary Metastability, Downstream Audit, Paper & `v1.0.0` Release Repo
+
+1. **Zero-`sInf` Tao-Style Finitary Metastability (`CollatzLab/ExplicitNoRate.lean`, Section 7)**:
+   - Added `metastableStep`, `le_metastableStep_succ`, `apply_le_metastableStep_succ`, `metastableStep_mono`, `noRateThreshold_pos`.
+   - **`explicit_finitary_metastability_of_antitone`**: for any `F : ℕ → ℕ`, `ε > 0`, and nonnegative antitone `δ : ℕ → ℝ` with `δ 0 ≤ M0`, proves `∃ k < ceilPos (M0 / ε), ∀ m ∈ [n_k, F n_k], δ n_k - δ m < ε` (ZERO `sInf`, ZERO compactness, ZERO `Filter.atTop`).
+   - **`explicit_metastable_collision_dichotomy`** & **`explicit_metastable_rateStep_stabilization`**: directly iterate `explicit_rate_drop_from_pace` (via `rateStep`, `iterRate`, `iterConst`) to produce a verified collision bound at `n = metastableStep F k` (`k < ceilPos (blockCeiling B / ε)`) that either reaches `δ_n ≤ ε` or stabilizes within `ε` across `[n, F n]` (forcing `noRateThreshold > 1/ε` whenever `n + 1 ≤ F n` and `iterRate (n + 1) > 0`).
+   - Numerical verification ([`scripts/route_b5_metastability_verify.cpp`](../scripts/route_b5_metastability_verify.cpp) / [JSON](../scripts/route_b5_metastability_verify_results.json)): `100,000,000` samples (`4.253 s`, 16 threads, `overflows=0`, `verified=true`): `suite1(4×10^7, max_k=141, viol=0)`, `suite2(3×10^7, low=209897, plateau=29790103, viol=0)`, `suite3(3×10^7, plateau_hits=30000000, viol=0)`.
+2. **Full Downstream Audit (`RawStrips → GroupRecovery → OneInput → CPrime`)**:
+   - Confirmed **zero** second compactness or `sInf`-induction step downstream of `CollisionTheorem.lean`:
+     - `RawStrips.lean:102`: exports explicit `K = 2 * exp C` from `collision_bound`.
+     - `GroupPick.lean:19` (`menu_exists`): uses `exists_nat_ge (100/ν)` + `choose!` over explicitly priced finite options.
+     - `GroupReady.lean:40` (`pad_exists`): already explicit closed-form `max 0 (max (fixed L / ν) (entryCost d (η/4) / (η/4)))`.
+     - `HighSections.lean:53` (`high_sections_threshold`) / `OneInput.lean:16`: explicit binomial Chernoff exponent `-k/40000 = -c₀ k`.
+     - `BridgeCounts.lean` / `CPrime.lean` / `CPrimeStatement.lean`: `sInf`/`sSup` used purely for finite nonempty `totals k` extrema (`IsLeast`/`IsGreatest`).
+3. **LaTeX Paper & Standalone `v1.0.0` Public Repo Layout**:
+   - Compiled [`paper/route_b_cprime_explicit.pdf`](../paper/route_b_cprime_explicit.pdf) (`9` pages, `tectonic 0.15.0`) + [`paper/ARXIV_CHECKLIST.md`](../paper/ARXIV_CHECKLIST.md).
+   - Staged complete standalone repo layout at [`review_bundles/collatz-cprime-explicit-lean/`](../review_bundles/collatz-cprime-explicit-lean/) (with GitHub Actions CI, `CITATION.cff`, `LICENSE`, `UPSTREAM_ISSUE_DRAFT.md`, `lake-manifest.json`, `verify_route_b_axioms.lean`) and packaged `route_b_v1_0_release_bundle_2026-12-24.{zip,tar.gz}`.
+4. **Final Route B `v1.1.0` Totals**:
+   - `5` modules, **`6,298` lines**, **`355/355`** public theorems (`324` bare + `31` attributed; **`4`** zero-axiom, `0` non-standard axioms, `0` `sorry`/`native_decide`/warnings, `0` lines > 100 chars, workspace `lake build` **`8296 jobs`**, `verify_route_b_axioms.lean` exit `0`).
+   - Cumulative Route B numerical audit: **`~7.88 × 10^8`** classes/samples/words across `6` C++17 suites (`overflow=0`, `verified=true`).
+   - Unconditional forward Collatz odd and full-`ℕ` stopping-time density increments: **`0`**.
+
+
 
 

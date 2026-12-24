@@ -344,5 +344,17 @@ import CollatzLab.ExplicitNoRate
 #print axioms CollatzLab.ExplicitNoRate.barrierF_eq_top_of_le_half
 #print axioms CollatzLab.ExplicitNoRate.barrierF_antitone
 #print axioms CollatzLab.ExplicitNoRate.open_induction_rate_barrier
+#print axioms CollatzLab.ExplicitNoRate.le_metastableStep_succ
+#print axioms CollatzLab.ExplicitNoRate.apply_le_metastableStep_succ
+#print axioms CollatzLab.ExplicitNoRate.metastableStep_mono
+#print axioms CollatzLab.ExplicitNoRate.noRateThreshold_pos
+#print axioms CollatzLab.ExplicitNoRate.explicit_finitary_metastability_of_antitone
+#print axioms CollatzLab.ExplicitNoRate.explicit_metastable_collision_dichotomy
+#print axioms CollatzLab.ExplicitNoRate.iterRate_nonneg
+#print axioms CollatzLab.ExplicitNoRate.iterRate_succ_le
+#print axioms CollatzLab.ExplicitNoRate.iterRate_antitone
+#print axioms CollatzLab.ExplicitNoRate.iterRate_collisionBound
+#print axioms CollatzLab.ExplicitNoRate.explicit_metastable_rateStep_stabilization
 #print axioms CollatzLab.ExplicitNoRate.deltaCut_append
 #print axioms CollatzLab.ExplicitNoRate.tailCut_append
+#print axioms CollatzLab.ExplicitNoRate.metastableStep_zero

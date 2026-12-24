@@ -2,5 +2,5 @@ CollatzLab/InverseTreeCollision.lean: lines=1158 max_len=99 gt100=0 bad_toks=[] 
 CollatzLab/ExplicitRigid.lean: lines=1158 max_len=100 gt100=0 bad_toks=[] theorems=32 (bare=32, attr=0)
 CollatzLab/ExplicitPhaseGap.lean: lines=489 max_len=99 gt100=0 bad_toks=[] theorems=24 (bare=17, attr=7)
 CollatzLab/ExplicitUniform.lean: lines=2164 max_len=99 gt100=0 bad_toks=[] theorems=166 (bare=155, attr=11)
-CollatzLab/ExplicitNoRate.lean: lines=1109 max_len=100 gt100=0 bad_toks=[] theorems=55 (bare=53, attr=2)
-TOTAL: modules=5 lines=6078 PARSED=343 NO_AXIOMS=3 TOTAL_THEOREMS=343 (bare=313, attr=30) NON_STANDARD=[]
+CollatzLab/ExplicitNoRate.lean: lines=1329 max_len=100 gt100=0 bad_toks=[] theorems=67 (bare=64, attr=3)
+TOTAL: modules=5 lines=6298 PARSED=355 NO_AXIOMS=4 TOTAL_THEOREMS=355 (bare=324, attr=31) NON_STANDARD=[]
