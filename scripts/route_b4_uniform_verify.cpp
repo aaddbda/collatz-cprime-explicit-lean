@@ -204,7 +204,7 @@ void run_suite2(uint64_t count, uint64_t seed, Suite2Stats& out) {
         long double miSQ = HlsQ + HrsQ - HQ;
         long double drop2 = std::log(ma / mc);
 
-        long double err = std::fabsl(drop2 - (klL + 2.0L * klR + miQ + miSQ));
+        long double err = std::fabs(drop2 - (klL + 2.0L * klR + miQ + miSQ));
         if (err > out.max_gibbs_err) out.max_gibbs_err = err;
         if (err > 1e-10L) ++out.viol;
         if (drop2 < -1e-12L) ++out.viol;
@@ -218,7 +218,7 @@ void run_suite2(uint64_t count, uint64_t seed, Suite2Stats& out) {
         }
         long double score = HlQ + 2.0L * elog;
         long double logma = std::log(ma);
-        if (std::fabsl(score - (logma - klL)) > 1e-10L) ++out.viol;
+        if (std::fabs(score - (logma - klL)) > 1e-10L) ++out.viol;
         if (score > logma + 1e-10L) ++out.viol;
         if (score > -HlQ + 1e-10L) ++out.viol;
     }
@@ -428,7 +428,7 @@ void run_suite4(uint64_t count, uint64_t seed, Suite4Stats& out) {
             ++out.overflows;
             continue;
         }
-        if (e[n] > bound + 1e-9L * std::max(1.0L, std::fabsl(bound))) {
+        if (e[n] > bound + 1e-9L * std::max(1.0L, std::fabs(bound))) {
             ++out.viol;
         }
     }
