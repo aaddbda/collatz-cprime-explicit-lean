@@ -1,8 +1,11 @@
 \documentclass[11pt,a4paper]{article}
 
-\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
+\usepackage{placeins}
 \usepackage[hidelinks]{hyperref}
 
 \emergencystretch=3em
@@ -34,61 +37,47 @@ in Lean~4}
 \small East China University of Science and Technology\\
 \small \texttt{kewangchaohong@gmail.com}}
 
-\date{December 24, 2026}
+\date{Preprint --- December 24, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}\raggedright
-Let $T(x) = x/2$ ($x$ even) and $T(x) = (3x+1)/2$ ($x$ odd) denote the
-shortcut Collatz map on $\Z$, and let
-$N_k(a) = \#\{x \in \Z : T^k(x) = a,\ 3 \nmid x\}$ count pruned inverse-tree
-predecessors of $a \not\equiv 0 \pmod{3}$.
-The recent Lean~4 formalization \code{singletaps/collatz-inverse-tree-growth}
-(commit \code{abebb367}, December 2026) proves the Applegate--Lagarias
-conjecture $C'$ non-constructively: there exist $0 < c < C$ with
-$c(4/3)^k < N_k(a) < C(4/3)^k$ for all $k \ge 0$ and $3 \nmid a$.
-We present a modular, zero-\code{sorry}, zero-custom-axiom Lean~4.36.0
-constructivization (5 modules, 6,298 lines, 355 public theorems and lemmas:
-324 bare and 31 attribute-prefixed, 4 zero-axiom) targeting the finite-group
-collision-bound core of that argument.
-Specifically, we:
-(i)~extract the two-segment collision factorization and explicit strict
-rate-drop lemma over $\Z/3^m\Z$ (\code{InverseTreeCollision.lean});
-(ii)~eliminate the compactness step \code{IsCompact.exists\_isMinOn} from
-entropic rigidity via elementary Pinsker, max-atom, and Fannes--Audenaert
-inequalities, yielding closed-form constants
-$\code{uniformRigidConst}(K,\alpha) = (4\cdot 3^K(3+K\log 3)^4/\alpha^2)^2$
-(\code{ExplicitRigid.lean});
-(iii)~eliminate \code{IsCompact.exists\_isMaxOn} from the character-sum phase
-gap via adjacent word swaps and bounded B\'ezout coefficients, proving
-$\code{letterModulus}(d,j,x) \le \exp(-1/(4\cdot 162^d))$ for all $0<j<d$ and
-$1/(2\cdot 3^d) \le |x| \le 1/2$ (\code{ExplicitPhaseGap.lean});
-(iv)~wire \code{ExplicitRigid} directly through an explicit Gibbs/projection
-layer (\code{ExplicitUniform.lean}) into a \code{Filter.atTop}-free
-quantitative \code{no\_rate} chain (\code{ExplicitNoRate.lean}), eliminating
-all external \code{NoiseRegime} assumptions and isolating the sole remaining
-non-constructive step in the collision theorem (and downstream through
-\code{CPrime}) to a single \code{sInf} open-induction call
-(\code{collision\_bound\_via\_single\_sInf});
-(v)~prove a formal proof-mining negative control
-(\code{open\_induction\_rate\_barrier}) ruling out naive single-point
-iteration while carefully distinguishing full-modulus bar recursion and
-Tao-style finitary metastability; and
-(vi)~derive a completely zero-\code{sInf}, zero-compactness,
-zero-\code{Filter.atTop} Tao-style finitary metastability theorem
-(\code{explicit\_metastable\_rateStep\_stabilization}) directly from
-\code{explicit\_rate\_drop\_from\_pace}.
-We accompany the formalization with six multi-threaded C++17 audits totaling
-approximately $7.88\times 10^8$ samples/classes/words (including exact
-$N_k(a)$ extrema for $k=0,\dots,17$, verifying
-$0.421875 \le N_k(a)/(4/3)^k \le 1.898438$, a falsification experiment
-halting direct transfer to sparse low-ratio blocks $6/188, 6/156$, and a
-$10^8$-sample metastability audit).
-This work makes no claim of an unconditional forward Collatz density gain
-(both odd and full-$\N$ stopping-time increments are~$0$) and does not yet
-yield a fully explicit numerical pair $(c_0,C_0)$ for~$C'$.
+For the shortcut Collatz map $T$ on $\Z$ and pruned predecessor counts
+$N_k(a) = \#\{x \in \Z : T^k(x) = a,\ 3 \nmid x\}$ ($3 \nmid a$), the recent
+Lean~4 proof in \code{singletaps/collatz-inverse-tree-growth} establishes
+Applegate--Lagarias conjecture~$C'$ ($c(4/3)^k < N_k(a) < C(4/3)^k$)
+non-constructively via two compactness arguments, asymptotic filters, and one
+\code{sInf} open induction. We present a modular Lean~4.36.0
+constructivization (5 modules, 6,298 lines, 355 theorems, 4 zero-axiom, zero
+\code{sorry}, zero custom axioms) of its collision-bound core:
+(i)~explicit two-segment collision factorization and strict rate drop over
+$\Z/3^m\Z$;
+(ii)~closed-form entropic rigidity replacing
+\code{IsCompact.exists\_isMinOn} via Pinsker, max-atom, and
+Fannes--Audenaert bounds;
+(iii)~an explicit phase gap $\exp(-1/(4\cdot 162^d))$ replacing
+\code{IsCompact.exists\_isMaxOn} via word swaps and bounded B\'ezout
+witnesses;
+(iv)~end-to-end wiring eliminating every \code{Filter.atTop} and external
+noise hypothesis, isolating the sole remaining non-constructive step to one
+\code{sInf Rates} call;
+(v)~a formal barrier refuting naive single-point iteration; and
+(vi)~a zero-\code{sInf} Tao-style finitary metastability theorem for iterated
+rate drops.
+Six multi-threaded C++17 audits ($\approx 7.88\times 10^8$
+samples/classes/words, zero overflows) corroborate all bounds, including
+exact $N_k(a)$ extrema for $k \le 17$ and a stop-loss falsification of
+low-ratio transfer ($6/188, 6/156$). Unconditional forward Collatz
+stopping-time density increments remain~$0$, and no tight numerical pair
+$(c_0, C_0)$ for~$C'$ is claimed.
 \end{abstract}
+
+\noindent\textbf{Keywords:} Collatz conjecture; Applegate--Lagarias
+conjecture $C'$; Lean~4; proof mining; finitary metastability; entropy
+rigidity.
+
+\noindent\textbf{MSC 2020:} 11B83, 03F10, 68V20, 94A17.
 
 \section{Introduction and Scope Boundaries}
 \label{sec:intro}
@@ -101,12 +90,13 @@ $3 \nmid a$, the pruned predecessor count
 \]
 is periodic in $a$ modulo $3^{k+1}$ and satisfies the exact mass identity
 $\sum_{0 \le a < 3^{k+1},\, 3 \nmid a} N_k(a) = 2 \cdot 4^k$.
-While forward stopping-time theorems (such as Terras~\cite{Terras1976},
-Krasikov--Lagarias~\cite{KrasikovLagarias2003}, and Tao~\cite{Tao2022})
-address the asymptotic behavior of positive orbits, the two-sided inverse-tree
-growth estimate $c(4/3)^k < N_k(a) < C(4/3)^k$ (Applegate--Lagarias
-conjecture $C'$) asks for uniform control of all unit residue classes modulo
-$3^{k+1}$ over $\Z$.
+For background on the $3x+1$ problem see the survey of
+Lagarias~\cite{Lagarias1985}; while forward stopping-time theorems (such as
+Terras~\cite{Terras1976}, Krasikov--Lagarias~\cite{KrasikovLagarias2003}, and
+Tao~\cite{Tao2022}) address the asymptotic behavior of positive orbits, the
+two-sided inverse-tree growth estimate $c(4/3)^k < N_k(a) < C(4/3)^k$
+(Applegate--Lagarias conjecture~$C'$~\cite{ApplegateLagarias1995}) asks for
+uniform control of all unit residue classes modulo $3^{k+1}$ over $\Z$.
 
 In December 2026, the repository
 \code{singletaps/collatz-inverse-tree-growth}~\cite{Singletaps2026} (pinned
@@ -557,8 +547,8 @@ or words were run alongside the Lean~4 development (Table~\ref{tab:suites}).
 
 \begin{table}[ht]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
 \caption{Summary of Route~B C++17 numerical verification suites
 (all \texttt{verified = true}, $0$ overflows, $0$ violations).}
 \label{tab:suites}
@@ -639,11 +629,11 @@ exclusively subsets of \code{[propext, Classical.choice, Quot.sound]}.\par}
 
 \begin{table}[ht]
 \centering
-\footnotesize
+\scriptsize
 \caption{Lean~4.36.0 module ledger (0 errors, 0 warnings, 0 \texttt{sorry},
 0 \texttt{native\_decide}, 0 custom axioms).}
 \label{tab:lean}
-\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}lrrrl@{}}
+\setlength{\tabcolsep}{2.8pt}\begin{tabular}{@{}lrrrl@{}}
 \toprule
 Module & Lines & Max len & Theorems (bare+attr) & Role \\
 \midrule
@@ -659,7 +649,8 @@ Module & Lines & Max len & Theorems (bare+attr) & Role \\
 \end{tabular}
 \end{table}
 
-\section*{Acknowledgments and AI-Assistance Statement}
+\FloatBarrier
+\section*{Data and Code Availability}
 {\raggedright
 All Lean~4 sources, pinned \code{lake-manifest.json}, \code{verify\_route\_b\_axioms.lean},
 C++17 harnesses, JSON receipts, and audit notes are archived at
@@ -668,10 +659,12 @@ C++17 harnesses, JSON receipts, and audit notes are archived at
 \url{https://doi.org/10.5281/zenodo.25604082} (\code{v1.1.0} version DOI:
 \url{https://doi.org/10.5281/zenodo.25604083}). Companion formalizations by
 the same author are archived on
-Zenodo~\cite{KeSupport841,KeR130,KeRouteA,KeFourier}. This work builds
-directly on the mathematical framework of
+Zenodo~\cite{KeSupport841,KeRouteA,KeR130,KeFourier}. Code is licensed under
+Apache~2.0 and this manuscript under CC~BY~4.0. This work builds directly on
+the mathematical framework of
 \code{singletaps/collatz-inverse-tree-growth}~\cite{Singletaps2026}.
 
+The author received no external funding and declares no competing interests.
 AI tools assisted with proof exploration, Lean~4 formalization, C++17 audit
 scripting, and manuscript drafting. All mathematical claims in
 Sections~\ref{sec:collision}--\ref{sec:metastability} are strictly backed by
@@ -679,6 +672,7 @@ the type-checked Lean~4.36.0 proofs and \code{\#print axioms} audit summarized
 in Table~\ref{tab:lean}. Unconditional forward Collatz stopping-time odd and
 full-$\N$ density increments are~$0$.\par}
 
+\FloatBarrier
 \begin{thebibliography}{99}\raggedright
 
 \bibitem{ApplegateLagarias1995}
@@ -693,27 +687,29 @@ J.\ Phys.\ A \textbf{40} (2007), no.~28, 8127--8136.
 
 \bibitem{KeSupport841}
 W.~Ke,
-\emph{Collatz inverse paths with a common length and exponent sum} (\code{v1.0.1}),
-Zenodo, 2026,
+\emph{Collatz inverse paths with a common length and exponent sum},
+version~v1.0.1, Zenodo, 2026,
 \url{https://doi.org/10.5281/zenodo.25530581}.
-
-\bibitem{KeR130}
-W.~Ke,
-\emph{Explicit Collatz predecessor bounds and inverse paths} (\code{r130-v1.0.0}),
-Zenodo, 2026,
-\url{https://doi.org/10.5281/zenodo.25600854}.
 
 \bibitem{KeRouteA}
 W.~Ke,
 \emph{Conditional explicit bounds for generalized $3x+d$ cycles via the
-\code{openai/math} Family~383 interfaces} (\code{v1.1.0}),
-Zenodo, 2026,
-\url{https://doi.org/10.5281/zenodo.25600861}.
+\texttt{openai/math} Family~383 interfaces},
+version~v1.1.0, Zenodo, 2026,
+\url{https://doi.org/10.5281/zenodo.25602093}
+(concept DOI: \url{https://doi.org/10.5281/zenodo.25600861}).
+
+\bibitem{KeR130}
+W.~Ke,
+\emph{Explicit Collatz predecessor bounds and inverse paths},
+version~r130-v1.0.0, Zenodo, 2026,
+\url{https://doi.org/10.5281/zenodo.25600855}
+(concept DOI: \url{https://doi.org/10.5281/zenodo.25600854}).
 
 \bibitem{KeFourier}
 W.~Ke,
-\emph{Fourier certificates for finite Collatz models} (\code{v1.0.0}),
-Zenodo, 2026,
+\emph{Fourier certificates for finite Collatz models},
+version~v1.0.0, Zenodo, 2026,
 \url{https://doi.org/10.5281/zenodo.25567717}.
 
 \bibitem{Kohlenbach2008}
@@ -737,10 +733,10 @@ M.~S.~Pinsker,
 Holden-Day, San Francisco, 1964.
 
 \bibitem{Singletaps2026}
-\code{singletaps},
+\texttt{singletaps} (GitHub repository owner),
 \emph{collatz-inverse-tree-growth},
 Lean~4 formalization of Applegate--Lagarias $C'$, commit
-\code{abebb367e66a9bc160b644778bf053689e194212},
+\texttt{abebb367e66a9bc160b644778bf053689e194212},
 \url{https://github.com/singletaps/collatz-inverse-tree-growth}, December 2026.
 
 \bibitem{Tao2008}
